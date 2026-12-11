@@ -7,6 +7,7 @@
 //
 // Usage: node scripts/swarm.mjs [--concurrency 8] [--limit 50] [--min-credit 15]
 //                               [--chamber senate|house] [--ids A000001,B000002] [--force]
+//                               [--task generate|connections]   (connections → data/connections/*)
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFileSync, appendFileSync, mkdtempSync, existsSync } from "node:fs";
@@ -27,6 +28,8 @@ const MIN_CREDIT = Number(args["min-credit"] ?? 2); // USD left (min of key cap 
 const FUNCTION = args.function ?? "politicking-api";
 const BUCKET = args.bucket ?? "politicking-site-455993205649";
 const LOG = join(ROOT, "scripts", ".swarm-log.jsonl");
+const TASK = args.task === "connections" ? "connections" : "generate";
+const PREFIX = TASK === "connections" ? "data/connections/" : "data/profiles/";
 
 const aws = async (...a) => (await sh("aws", a, { maxBuffer: 64 << 20 })).stdout;
 
@@ -49,7 +52,7 @@ async function creditRemaining(key) {
 }
 
 async function existingProfiles() {
-  const out = await aws("s3api", "list-objects-v2", "--bucket", BUCKET, "--prefix", "data/profiles/", "--query", "Contents[].Key", "--output", "json");
+  const out = await aws("s3api", "list-objects-v2", "--bucket", BUCKET, "--prefix", PREFIX, "--query", "Contents[].Key", "--output", "json");
   return new Set((JSON.parse(out || "null") ?? []).map((k) => k.split("/").pop().replace(".json", "")));
 }
 
@@ -65,7 +68,7 @@ async function generate(id) {
   const t0 = Date.now();
   try {
     await aws("lambda", "invoke", "--function-name", FUNCTION, "--cli-binary-format", "raw-in-base64-out",
-      "--cli-read-timeout", "0", "--payload", JSON.stringify({ task: "generate", id, force: !!args.force }), out);
+      "--cli-read-timeout", "0", "--payload", JSON.stringify({ task: TASK, id, force: !!args.force }), out);
     let body = JSON.parse(readFileSync(out, "utf8"));
     if (typeof body?.body === "string") body = { ...body, ...JSON.parse(body.body) };
     const ok = body?.status === "complete" && !body?.errorMessage;
@@ -89,7 +92,7 @@ const queue = members
   .slice(0, LIMIT);
 
 const startCredit = await creditRemaining(key);
-console.log(`swarm: ${queue.length} to generate (${done.size} already exist), concurrency ${CONCURRENCY}, credit $${Number(startCredit).toFixed(2)} (floor $${MIN_CREDIT})`);
+console.log(`swarm[${TASK}]: ${queue.length} to generate (${done.size} already exist), concurrency ${CONCURRENCY}, credit $${Number(startCredit).toFixed(2)} (floor $${MIN_CREDIT})`);
 if (startCredit < MIN_CREDIT) {
   console.error("credit below floor; not starting");
   process.exit(1);
