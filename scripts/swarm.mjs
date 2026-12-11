@@ -23,7 +23,7 @@ argv.forEach((a, i) => {
 });
 const CONCURRENCY = Number(args.concurrency ?? 8);
 const LIMIT = Number(args.limit ?? Infinity);
-const MIN_CREDIT = Number(args["min-credit"] ?? 15); // USD left on the OpenRouter key before we stop
+const MIN_CREDIT = Number(args["min-credit"] ?? 2); // USD left (min of key cap and account balance) before we stop
 const FUNCTION = args.function ?? "politicking-api";
 const BUCKET = args.bucket ?? "politicking-site-455993205649";
 const LOG = join(ROOT, "scripts", ".swarm-log.jsonl");
@@ -34,10 +34,18 @@ async function openRouterKey() {
   // Pulled from Secrets Manager into memory only; never printed or written to disk.
   return (await aws("secretsmanager", "get-secret-value", "--secret-id", "politicking/openrouter_api_key", "--query", "SecretString", "--output", "text")).trim();
 }
+// The spendable amount is the LOWER of the key's own cap and the account balance
+// (the key cap is only a ceiling; the account can run dry first).
 async function creditRemaining(key) {
-  const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { Authorization: `Bearer ${key}` } });
-  const d = (await r.json()).data ?? {};
-  return d.limit_remaining ?? (d.limit != null ? d.limit - d.usage : Infinity);
+  const h = { headers: { Authorization: `Bearer ${key}` } };
+  const [k, c] = await Promise.all([
+    fetch("https://openrouter.ai/api/v1/key", h).then((r) => r.json()).catch(() => ({})),
+    fetch("https://openrouter.ai/api/v1/credits", h).then((r) => r.json()).catch(() => ({})),
+  ]);
+  const kd = k.data ?? {}, cd = c.data ?? {};
+  const keyLeft = kd.limit_remaining ?? (kd.limit != null ? kd.limit - kd.usage : Infinity);
+  const acctLeft = cd.total_credits != null ? cd.total_credits - cd.total_usage : Infinity;
+  return Math.min(keyLeft, acctLeft);
 }
 
 async function existingProfiles() {
