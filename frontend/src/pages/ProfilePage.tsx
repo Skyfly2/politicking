@@ -534,6 +534,11 @@ function Votes({ v }: { v: VotesFile }) {
 // ---------- page ----------
 export default function ProfilePage() {
   const { id = "" } = useParams();
+  // keyed so every piece of per-member state resets cleanly on navigation
+  return <MemberProfile key={id} id={id} />;
+}
+
+function MemberProfile({ id }: { id: string }) {
   const { data: dir } = useDirectory();
   const [profileSt, reloadProfile] = usePromise(() => getProfile(id), [id]);
   const [financeSt, reloadFinance] = usePromise(() => getFinance(id), [id]);
@@ -544,10 +549,8 @@ export default function ProfilePage() {
   const [generated, setGenerated] = useState<Profile | null>(null);
 
   useEffect(() => {
-    setGen({ state: "idle" });
-    setGenerated(null);
-    window.scrollTo({ top: 0 });
-  }, [id]);
+    document.querySelector(".main")?.scrollTo({ top: 0 });
+  }, []);
 
   const run = (force = false) => {
     const started = Date.now();
@@ -586,7 +589,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="page profile" key={id}>
+    <div className="page profile">
       {member ? (
         <Header m={member} />
       ) : (

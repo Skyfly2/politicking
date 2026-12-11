@@ -1,5 +1,5 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { prefetchIntent } from "../api";
 import { DELEGATE_STATES, STATE_NAMES, districtLabel, onOpenState, useDirectory, type Directory } from "../store";
 import type { Member } from "../types";
@@ -161,6 +161,14 @@ export default function Sidebar() {
       }),
     [],
   );
+
+  // Reveal the current member's state when landing on a profile.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const id = /^\/member\/([^/]+)/.exec(pathname)?.[1];
+    const m = id && dir?.byId.get(id);
+    if (m) setOpen((s) => (s.has(m.state) ? s : new Set(s).add(m.state)));
+  }, [pathname, dir]);
 
   const toggle = (code: string) =>
     setOpen((s) => {

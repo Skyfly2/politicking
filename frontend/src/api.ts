@@ -31,23 +31,29 @@ export function setProfile(p: Profile) {
 }
 
 /** Warm caches for a member (hover intent). Errors are swallowed. */
-export function prefetchMember(id: string) {
+export function prefetchMember(id: string, withFinance = true) {
   getProfile(id).catch(() => {});
   getVotes(id).catch(() => {});
-  getFinance(id).catch(() => {});
+  if (withFinance) getFinance(id).catch(() => {});
   // warm the photo too
   const img = new Image();
   img.src = `https://unitedstates.github.io/images/congress/225x275/${id}.jpg`;
 }
 
 /** Hover-intent prefetch: only fire if the pointer rests ~120ms on the same member. */
+// Static JSON is cheap (CloudFront); /api/finance hits FEC via Lambda, so it waits for a longer dwell.
 let intentTimer: number | undefined;
+let financeTimer: number | undefined;
 let intentId: string | null = null;
 export function prefetchIntent(id: string | null) {
   if (id === intentId) return;
   intentId = id;
   window.clearTimeout(intentTimer);
-  if (id) intentTimer = window.setTimeout(() => prefetchMember(id), 120);
+  window.clearTimeout(financeTimer);
+  if (id) {
+    intentTimer = window.setTimeout(() => prefetchMember(id, false), 100);
+    financeTimer = window.setTimeout(() => getFinance(id).catch(() => {}), 350);
+  }
 }
 
 // in-flight generations survive navigation
