@@ -1,6 +1,6 @@
 // Dock state lives at module level so it survives route changes and the lazy panel mounting/unmounting.
 import { useSyncExternalStore } from "react";
-import { streamChat, type ChatFinal, type ChatMsg, type PageContext } from "./stream";
+import { streamChat, type ChatEvent, type ChatFinal, type ChatMsg, type PageContext } from "./stream";
 
 export type Mode = "bar" | "panel" | "full";
 export type Step = { id: string; label: string; status: "active" | "done" | "stopped" };
@@ -88,44 +88,68 @@ export function send(text: string, context: PageContext, where: string) {
 
   const ctrl = new AbortController();
   inflight = ctrl;
+
+  // The server often emits several steps in one burst; pace them so each check registers visually.
+  const queue: ChatEvent[] = [];
+  let draining = false;
+  let lastAt = 0;
+  const drain = async () => {
+    draining = true;
+    while (queue.length && inflight === ctrl) {
+      const e = queue.shift()!;
+      const gap = e.type === "step" ? (e.status === "active" ? 220 : 140) : 260;
+      const wait = lastAt + gap - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      if (inflight !== ctrl) break;
+      apply(e);
+      lastAt = Date.now();
+    }
+    draining = false;
+  };
+
   streamChat(
     { messages, context, stream: true },
     (e) => {
       if (inflight !== ctrl) return;
-      if (e.type === "step") {
-        patchTurn(bot.id, (t) => {
-          const steps = [...(t.steps ?? [])];
-          const i = steps.findIndex((s) => s.id === e.id);
-          const s: Step = { id: e.id, label: e.label || steps[i]?.label || "", status: e.status };
-          if (i >= 0) steps[i] = s;
-          else steps.push(s);
-          return { ...t, steps };
-        });
-      } else if (e.type === "final") {
-        patchTurn(bot.id, (t) => ({
-          ...t,
-          pending: false,
-          content: e.reply,
-          final: { reply: e.reply, matches: e.matches, links: e.links, suggestions: e.suggestions },
-          steps: (t.steps ?? []).map((s) => ({ ...s, status: "done" as const })),
-          at: Date.now(),
-        }));
-      } else {
-        patchTurn(bot.id, (t) => ({
-          ...t,
-          pending: false,
-          error: e.error,
-          steps: (t.steps ?? []).map((s) => (s.status === "active" ? { ...s, status: "stopped" as const } : s)),
-          at: Date.now(),
-        }));
-      }
-      if (e.type !== "step") {
-        inflight = null;
-        set({ busy: false });
-      }
+      queue.push(e);
+      if (!draining) void drain();
     },
     ctrl.signal,
   );
+
+  function apply(e: ChatEvent) {
+    if (e.type === "step") {
+      patchTurn(bot.id, (t) => {
+        const steps = [...(t.steps ?? [])];
+        const i = steps.findIndex((s) => s.id === e.id);
+        const s: Step = { id: e.id, label: e.label || steps[i]?.label || "", status: e.status };
+        if (i >= 0) steps[i] = s;
+        else steps.push(s);
+        return { ...t, steps };
+      });
+    } else if (e.type === "final") {
+      patchTurn(bot.id, (t) => ({
+        ...t,
+        pending: false,
+        content: e.reply,
+        final: { reply: e.reply, matches: e.matches, links: e.links, suggestions: e.suggestions },
+        steps: (t.steps ?? []).map((s) => ({ ...s, status: "done" as const })),
+        at: Date.now(),
+      }));
+    } else {
+      patchTurn(bot.id, (t) => ({
+        ...t,
+        pending: false,
+        error: e.error,
+        steps: (t.steps ?? []).map((s) => (s.status === "active" ? { ...s, status: "stopped" as const } : s)),
+        at: Date.now(),
+      }));
+    }
+    if (e.type !== "step") {
+      inflight = null;
+      set({ busy: false });
+    }
+  }
 }
 
 export function stop() {
