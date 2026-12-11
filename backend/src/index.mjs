@@ -6,7 +6,8 @@ import { gzipSync } from 'node:zlib';
 import { MODEL, ID_RE, HttpError, getJson, putJson, exists, listKeys, mapLimit, getMember } from './lib.mjs';
 import { getFinance } from './finance.mjs';
 import { getSponsoredBills } from './bills.mjs';
-import { analyzeMember, chatMatch } from './agent.mjs';
+import { analyzeMember } from './agent.mjs';
+import { runChat, userSafeError } from './chat.mjs';
 
 // ------------------------------------------------------------------ core ops
 // Party alignment 0-100 = share of yea/nay votes cast with the member's party majority (Voteview).
@@ -67,14 +68,6 @@ export async function reindex() {
   return { ok: true, count: list.length };
 }
 
-let indexCache = null;
-async function getIndex() {
-  if (indexCache && Date.now() - indexCache.at < 60_000) return indexCache.idx;
-  const idx = (await getJson('data/index.json')) || { profiles: [] };
-  indexCache = { at: Date.now(), idx };
-  return idx;
-}
-
 // ------------------------------------------------------------------ routing
 async function route(method, path, body) {
   if (method === 'GET' && path === '/health') return { ok: true };
@@ -91,7 +84,12 @@ async function route(method, path, body) {
   }
   if (method === 'POST' && path === '/chat') {
     if (!Array.isArray(body?.messages)) throw new HttpError(400, 'messages required');
-    return chatMatch(body.messages, await getIndex());
+    // Legacy single-JSON chat: same pipeline, steps dropped, errors made user-safe.
+    try { return await runChat(body); }
+    catch (e) {
+      if (!(e instanceof HttpError && e.status === 400)) console.error('chat failed', e.status || '', e.message);
+      throw new HttpError(e instanceof HttpError && e.status === 400 ? 400 : 503, userSafeError(e));
+    }
   }
   if (method === 'POST' && path === '/reindex') return reindex();
   throw new HttpError(404, 'not found');
@@ -134,6 +132,8 @@ async function handle(event, stream) {
   try { body = method === 'POST' ? parseBody(event) : {}; }
   catch (e) { return writeFull(stream, e.status || 400, errBody(e), acceptGzip); }
 
+  if (method === 'POST' && path === '/chat' && body?.stream === true) return streamChat(body, stream);
+
   const work = route(method, path, body).then((r) => ({ ok: true, r }), (e) => ({ ok: false, e }));
 
   if (!LONG.has(path)) {
@@ -160,6 +160,29 @@ async function handle(event, stream) {
   if (!res.ok && !(res.e instanceof HttpError)) console.error(path, res.e);
   s.write(JSON.stringify(res.ok ? res.r : errBody(res.e)));
   s.end();
+}
+
+// NDJSON chat stream: step* -> (final | error). Something is written at least every 10s
+// (ping) so CloudFront's 60s origin read timeout never fires.
+async function streamChat(body, stream) {
+  const s = awslambda.HttpResponseStream.from(stream, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' },
+  });
+  let last = Date.now(), closed = false;
+  const send = (ev) => { if (closed) return; s.write(JSON.stringify(ev) + '\n'); last = Date.now(); };
+  const ka = setInterval(() => { if (Date.now() - last >= 10_000) send({ type: 'ping' }); }, 2_000);
+  try {
+    const final = await runChat(body, send);
+    send({ type: 'final', ...final });
+  } catch (e) {
+    if (!(e instanceof HttpError && e.status === 400)) console.error('chat stream failed', e.status || '', e.message);
+    send({ type: 'error', error: userSafeError(e) });
+  } finally {
+    clearInterval(ka);
+    closed = true;
+    s.end();
+  }
 }
 
 export const handler = awslambda.streamifyResponse(async (event, responseStream) => {

@@ -1,4 +1,4 @@
-// OpenRouter calls: profile analysis (with web plugin) and chat matching (no web).
+// OpenRouter calls: profile analysis (with web plugin). callOpenRouter is also used by chat.mjs (no web).
 import { MODEL, getOpenRouterKey, HttpError } from './lib.mjs';
 import { billUrl } from './bills.mjs';
 
@@ -30,11 +30,6 @@ export const ANALYSIS_SCHEMA = obj({
   tags: arr(S),
 });
 
-const CHAT_SCHEMA = obj({
-  reply: S,
-  matches: arr(obj({ id: S, score: NUM, reason: S })),
-});
-
 export function parseJsonLoose(text) {
   if (typeof text !== 'string') throw new Error('empty model content');
   let t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
@@ -45,7 +40,7 @@ export function parseJsonLoose(text) {
 }
 
 /** One OpenRouter request. Falls back to json_object if the provider rejects json_schema. */
-async function callOpenRouter({ messages, schema, name, web, maxTokens = 6000, timeoutMs = 600_000 }) {
+export async function callOpenRouter({ messages, schema, name, web, maxTokens = 6000, timeoutMs = 600_000 }) {
   const key = await getOpenRouterKey();
   if (!key) throw new HttpError(503, 'OPENROUTER key not configured');
   const base = {
@@ -93,7 +88,7 @@ Method:
 
 Rules: be neutral and evidence-based; apply identical standards regardless of party. Never invent quotes, votes or URLs - only cite votes present in the provided record; recordEvidence.url must be null (we fill it). publicEvidence.url must be a real page you found via search, else null. When evidence is thin, use verdict "insufficient-data" and say so rather than guessing. Use plain numbers for scores. Output ONLY the JSON object.`;
 
-function substantiveVotes(votes = [], limit = 120) {
+export function substantiveVotes(votes = [], limit = 120) {
   const score = (v) => {
     let s = 0;
     const q = `${v.question || ''} ${v.description || ''}`;
@@ -110,7 +105,7 @@ function substantiveVotes(votes = [], limit = 120) {
     .map(({ v }) => [v.date, v.bill || '-', v.question || '-', (v.description || '').slice(0, 140), v.result || '-', v.position, v.withParty === false ? 'AGAINST-PARTY' : ''].join(' | '));
 }
 
-function financeSummary(f) {
+export function financeSummary(f) {
   if (!f) return 'No FEC finance data available.';
   const t = f.totals || {};
   return [
@@ -121,7 +116,7 @@ function financeSummary(f) {
   ].join('\n');
 }
 
-const clamp = (x, d = 50) => { const v = Number(x); return Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : d; };
+export const clamp = (x, d = 50) => { const v = Number(x); return Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : d; };
 
 export async function analyzeMember({ member, finance, votes, bills }) {
   const m = member;
@@ -183,32 +178,4 @@ export async function analyzeMember({ member, finance, votes, bills }) {
   return { analysis, sources: [...seen.values()].slice(0, 50) };
 }
 
-export async function chatMatch(messages, index) {
-  const profiles = index?.profiles || [];
-  if (!profiles.length) {
-    return { reply: 'Profiles are still being generated, so there is nothing to match against yet. Please try again in a few minutes.', matches: [] };
-  }
-  // Validate key before building the big prompt.
-  if (!(await getOpenRouterKey())) throw new HttpError(503, 'OPENROUTER key not configured');
-  // Donor-influence signal: high donor alignment + low promise-keeping (what they
-  // told voters vs. what they did). Computed deterministically so "who's most bought?"
-  // style questions get a data-backed ranking instead of a refusal.
-  const influence = (p) => Math.round(((Number(p.donorAlignment) || 0) + (100 - (Number(p.overallAlignment) || 0))) / 2);
-  const lines = profiles.map((p) => [
-    p.id, p.name, p.party, p.chamber, p.districtKey || p.state, `promise-keeping ${p.overallAlignment}`, `donor ${p.donorAlignment}`, `influence ${influence(p)}`, `party-line ${p.partyAlignment ?? '?'}`,
-    (p.tags || []).join(','), (p.issues || []).map((i) => `${i.issue}: ${(i.publicStance || '').slice(0, 90)} [${i.verdict}]`).join(' ; '),
-  ].join(' | '));
-  const system = `You help a voter find members of Congress whose records match their priorities. You ONLY know the member profiles listed below (one per line: id | name | party | chamber | district/state | promise-keeping 0-100 (how well votes match what they tell voters) | donor-alignment 0-100 (how closely votes track major donors' interests) | influence 0-100 (donor-influence signal = average of donor-alignment and 100 minus promise-keeping) | party-line 0-100 (party alignment: % of votes cast with their party's majority; low = independent/maverick, high = reliable party vote) | tags | issues). Be neutral and non-partisan. In replies say "promise-keeping" and "donor alignment" (never "say-do", "says vs does" or "say/do/pay"); rank by how well each member's ACTUAL record (verdicts, consistency) fits the user's stated priorities, not by party labels alone.
-
-Questions like "most corrupt", "most bought", "who sells out to donors", "least trustworthy": NEVER refuse. Answer them from the data by ranking on the influence signal (highest first; break ties by more "contradictory"/"mixed" issue verdicts). Lead with a one-line note that this ranks the pattern of voting with big donors while breaking public promises — a red flag, not proof of illegal conduct — then give the ranking. For each match, cite the concrete numbers and a contradictory issue in the reason. The inverse ("most honest", "least bought") ranks lowest influence first. Questions about mavericks, bipartisanship or party loyalty rank on party-line.
-
-If the user hasn't stated any priorities or criteria yet, ask a brief clarifying question and return no matches. Return at most 10 matches, only using ids from the list, score 0-100 (for influence rankings, score = influence), with a one-sentence reason. reply is short markdown.\n\nPROFILES:\n${lines.join('\n')}`;
-  const msgs = [{ role: 'system', content: system }, ...messages.slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 4000) }))];
-  const res = await callOpenRouter({ messages: msgs, schema: CHAT_SCHEMA, name: 'chat', web: false, maxTokens: 2000, timeoutMs: 120_000 });
-  console.log(JSON.stringify({ event: 'chat_cost', model: MODEL, cost: Number(res.usage.cost) || 0, tokens: Number(res.usage.total_tokens) || 0 }));
-  const parsed = parseJsonLoose(res.content);
-  const byId = new Map(profiles.map((p) => [p.id, p]));
-  const matches = (parsed.matches || []).filter((x) => byId.has(x.id)).slice(0, 10)
-    .map((x) => ({ id: x.id, name: byId.get(x.id).name, score: clamp(x.score), reason: String(x.reason || '') }));
-  return { reply: String(parsed.reply || ''), matches };
-}
+// Chat lives in chat.mjs (page-aware, streaming).
