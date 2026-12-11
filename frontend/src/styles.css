@@ -242,6 +242,10 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .btn:active { transform: translateY(1px); }
 .btn.primary { background: var(--navy); border-color: var(--navy); color: #fff; }
 .btn.primary:hover { background: var(--gold); border-color: var(--gold); color: #0b1f3f; }
+@media (prefers-color-scheme: dark) {
+  .btn.primary { background: var(--gold); border-color: var(--gold); color: #0b1f3f; }
+  .btn.primary:hover { background: var(--gold-hi); border-color: var(--gold-hi); }
+}
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn.ghost { border-color: transparent; background: none; padding-left: 0; padding-right: 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--hair-2); }
 .btn.ghost:hover { color: var(--ink); text-decoration-color: var(--gold); text-decoration-thickness: 2px; }
