@@ -2,6 +2,7 @@
 # Builds all static data into data-pipeline/out/data and uploads it to S3.
 #   SKIP_UPLOAD=1 ./run.sh   -> build only
 #   rm -rf .cache            -> force fresh downloads
+#   FEC_API_BUDGET=20 ./run.sh -> allow up to 20 batched FEC API calls for missing bySize data
 set -euo pipefail
 cd "$(dirname "$0")"
 BUCKET="${BUCKET:-politicking-site-455993205649}"
@@ -12,10 +13,13 @@ REGION="${AWS_REGION:-us-east-1}"
 echo "== members";   node build-members.mjs
 echo "== votes";     node build-votes.mjs
 echo "== geo";       node build-geo.mjs
+# FEC bulk files (no rate limit). Live API calls only if FEC_API_BUDGET>0 (results cached in .cache/fec_by_size.json).
+echo "== finance";   node build-finance.mjs
 
 echo "== output"
 du -sh out/data
 ls -l out/data out/data/geo
+echo "finance files: $(ls out/data/finance | wc -l | tr -d ' ')"
 
 if [ "${SKIP_UPLOAD:-}" = "1" ]; then echo "SKIP_UPLOAD=1, not uploading"; exit 0; fi
 
