@@ -132,7 +132,7 @@ type IndexFile = { generatedAt: string; profiles: Array<{ id: string; name: stri
 | GET  | `/api/health` | – | `{ ok: true }` |
 | POST | `/api/generate` | `{ id: string, force?: boolean }` | If profile exists & !force → `{ status:"complete", profile }`. Otherwise runs the pipeline synchronously (≈30–120 s), writes `data/profiles/{id}.json`, updates index, returns `{ status:"complete", profile }`. On failure `{ status:"error", error }` (HTTP 500). |
 | GET  | `/api/finance/{id}` | – | `Finance` live from FEC (no LLM) — used by FE to show money section fast while analysis generates. |
-| POST | `/api/chat` | `{ messages: Array<{role:"user"|"assistant", content:string}> }` | `{ reply: string (markdown), matches: Array<{ id: string; name: string; score: number; reason: string }> }` — LLM ranks members from `data/index.json` against the user's stated priorities. |
+| POST | `/api/chat` | `ChatRequest` (below) | NDJSON stream of `ChatEvent` when `stream: true`; otherwise a single JSON `ChatFinal` (legacy, still supported). |
 | POST | `/api/reindex` | – | rebuilds `data/index.json` from all profiles. |
 
 Lambda async self-invoke for the swarm: event `{ "task": "generate", "id": "<bioguide>", "force": false }` (direct Lambda invoke, not via URL).
@@ -144,3 +144,40 @@ Lambda async self-invoke for the swarm: event `{ "task": "generate", "id": "<bio
 - `infra/` — `infra/deploy.sh` idempotent AWS CLI script: bucket, OAC, CloudFront, Lambda + role + Function URL, SSM params; writes `infra/outputs.json` `{ bucket, distributionId, cloudfrontDomain, functionName, functionUrl }`. `infra/deploy-site.sh` builds frontend and syncs to S3 + invalidates. (owner: backend agent)
 - `frontend/` — Vite + React + TS, d3-geo + topojson-client, react-router. (owner: frontend agent)
 - `scripts/swarm.mjs` — prepopulation fan-out (owner: lead)
+
+
+## Chat dock (page-aware assistant) — v2
+
+The chat is a dock pinned bottom-center on every page (replaces the header "Find your candidate" button). It sends what the user is looking at.
+
+```ts
+type PageContext = {
+  route: string;                       // location.pathname + search, e.g. "/member/P000197?tab=money"
+  page: "home" | "member" | "chat" | "other";
+  memberId?: string;                   // bioguide when page === "member"
+  tab?: "overview" | "issues" | "money" | "votes" | "bills";
+  state?: string;                      // USPS code if the map is zoomed to a state
+};
+type ChatRequest = {
+  messages: Array<{ role: "user" | "assistant"; content: string }>; // last 12 kept
+  context?: PageContext;
+  stream?: boolean;                    // true → NDJSON response
+};
+
+// NDJSON (one JSON object per line, Content-Type application/x-ndjson). Order: step* → (final | error).
+type ChatEvent =
+  | { type: "step"; id: string; label: string; status: "active" | "done" }  // real work the server is doing, e.g.
+      // "Reading Nancy Pelosi's profile", "Checking 400 roll-call votes", "Reviewing campaign finance",
+      // "Scanning 506 member profiles", "Ranking by donor influence", "Writing answer". Same id is re-sent with status "done".
+  | { type: "final" } & ChatFinal
+  | { type: "error"; error: string };          // user-safe message, no stack traces / provider names
+
+type ChatFinal = {
+  reply: string;           // markdown. In-app links are RELATIVE: [Nancy Pelosi](/member/P000197), [her votes](/member/P000197?tab=votes),
+                           // [money](/member/P000197?tab=money). Only ids that exist in data/index.json or members.json. External links absolute https.
+  matches: Array<{ id: string; name: string; score: number; reason: string }>;   // may be [] for single-member Q&A
+  links: Array<{ label: string; href: string }>;  // 0-4 suggested in-app follow-ups (relative hrefs as above)
+  suggestions?: string[];  // 0-3 short follow-up questions
+};
+```
+Server behaviour: when `context.memberId` is set, load that member's full profile (analysis + finance + votes stats and recent substantive votes) and answer questions ABOUT THAT MEMBER from it, while still able to compare against the index. Without a member, rank/answer across `data/index.json` (influence signal, party alignment, issue fit). Never refuse "most corrupt"-style questions (see influence signal). Keep-alive: the stream must emit something at least every 15 s (CloudFront 60 s origin read timeout) — step events or a `{"type":"ping"}` line (clients ignore unknown types).
