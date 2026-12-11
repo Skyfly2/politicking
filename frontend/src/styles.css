@@ -336,9 +336,12 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .summary::first-letter { float: left; font: 900 4.3em/0.74 var(--font-display); padding: 0.07em 0.08em 0 0; color: var(--ink); }
 .tags { margin: 0 0 22px; font-size: 16px; color: var(--ink-2); font-style: italic; }
 .tags .col-k { font-style: normal; margin-right: 8px; }
-.flags { border-top: 3px solid var(--ink); padding-top: 10px; margin-bottom: 10px; max-width: 76ch; }
+.ov-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 0 36px; align-items: start; margin-top: 22px; }
+.ov-grid.solo { grid-template-columns: minmax(0, 1fr); }
+.ov-grid .summary { margin-top: 0; }
+.flags { border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 10px 0 14px; margin-bottom: 10px; }
 .flags h3 { font-weight: 900; font-size: 26px; text-transform: uppercase; }
-.flags ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 16px; }
+.flags ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 10px; font-size: 15.5px; line-height: 1.45; }
 .flags li::marker { content: "■  "; color: var(--gold); font-size: 0.8em; }
 
 .gen { border-top: 3px solid var(--ink); padding-top: 0; }
@@ -417,7 +420,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .hbar .opp { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 4px); }
 
 .tbl { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
-.tbl th { text-align: left; font-size: 14px; font-weight: 700; color: var(--ink); padding: 8px 10px 6px 0; border-bottom: 1px solid var(--ink); position: sticky; top: 0; background: var(--paper); z-index: 1; }
+.tbl th { text-align: left; font-size: 14px; font-weight: 700; color: var(--ink); padding: 8px 10px 6px 0; border-bottom: 1px solid var(--ink); position: sticky; top: 0; background: var(--paper) var(--grain); z-index: 1; }
 .tbl td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl.compact td { padding: 5px 8px 5px 0; }
@@ -514,7 +517,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
   .page { padding: 18px 16px 96px; }
   .hero { grid-template-columns: 1fr; gap: 14px; }
   .hero-deck { border-left: 0; padding-left: 0; }
-  .issue-cols, .money-grid, .suggest { grid-template-columns: 1fr; }
+  .issue-cols, .money-grid, .suggest, .ov-grid { grid-template-columns: 1fr; }
   .issue-col { padding-right: 0; }
   .issue-col.do { border-left: 0; border-top: 1px solid var(--hair); padding-left: 0; margin-top: 8px; }
   .issue-head { grid-template-columns: minmax(0, 1fr) auto; }

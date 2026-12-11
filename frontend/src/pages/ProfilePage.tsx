@@ -257,23 +257,27 @@ function AnalysisView({ a, party, onRegen }: { a: Analysis; party: number | null
           <Score label="Donor alignment" value={a.donorAlignment} hint="How closely votes track major donors' interests" />
           <Score label="Party alignment" value={party} neutral hint="Share of votes cast with their party's majority" />
         </div>
-        <p className="summary">{a.summary}</p>
-        {a.tags?.length > 0 && (
-          <p className="tags">
-            <span className="col-k">Filed under</span>
-            {a.tags.join(" · ")}
-          </p>
-        )}
-        {a.redFlags?.length > 0 && (
-          <div className="flags">
-            <h3>Red flags</h3>
-            <ul>
-              {a.redFlags.map((f, i) => (
-                <li key={i}>{f}</li>
-              ))}
-            </ul>
+        <div className={`ov-grid ${a.redFlags?.length ? "" : "solo"}`}>
+          <div className="ov-main">
+            <p className="summary">{a.summary}</p>
+            {a.tags?.length > 0 && (
+              <p className="tags">
+                <span className="col-k">Filed under</span>
+                {a.tags.join(" · ")}
+              </p>
+            )}
           </div>
-        )}
+          {a.redFlags?.length > 0 && (
+            <aside className="flags">
+              <h3>Red flags</h3>
+              <ul>
+                {a.redFlags.map((f, i) => (
+                  <li key={i}>{f}</li>
+                ))}
+              </ul>
+            </aside>
+          )}
+        </div>
       </Section>
       <Section id="issues" title="Issue by issue">
         <div className="issues">
