@@ -18,7 +18,7 @@ export const CHAT_SCHEMA = obj({
 
 export const UNAVAILABLE = 'The assistant is unavailable right now. Try again in a minute.';
 const VERDICT = { consistent: 'C', mixed: 'M', contradictory: 'X', 'insufficient-data': 'I' };
-const TABS = new Set(['overview', 'issues', 'money', 'votes', 'bills']);
+const TABS = new Set(['overview', 'issues', 'money', 'votes', 'constituents', 'connections', 'bills']);
 
 // ------------------------------------------------------------------ data
 let indexCache = null;
@@ -127,11 +127,44 @@ function votesBlock(votes) {
   return `ROLL-CALL VOTES (${votes.congress || 119}th Congress): ${st.total} votes, ${st.yea} yea, ${st.nay} nay, ${st.missed} missed, ${pl}% with party majority.\nMost substantive recent votes (date | bill | question | description | result | their vote | flag):\n${substantiveVotes(votes.votes, 60).join('\n')}`;
 }
 
+const CONSTITUENT_FIELDS = [
+  ['population', 'population', ''], ['medianAge', 'median age', ''], ['medianHouseholdIncome', 'median household income', '$'],
+  ['perCapitaIncome', 'per-capita income', '$'], ['povertyRate', 'poverty rate', '%'], ['unemploymentRate', 'unemployment', '%'],
+  ['uninsuredRate', 'uninsured', '%'], ['bachelorsOrHigher', "bachelor's or higher", '%'], ['veterans', 'veterans', '%'],
+  ['foreignBorn', 'foreign-born', '%'], ['over65', 'over 65', '%'], ['under18', 'under 18', '%'], ['homeownership', 'homeownership', '%'],
+  ['medianHomeValue', 'median home value', '$'], ['medianRent', 'median rent', '$'],
+];
+function constituentsBlock(c, label) {
+  if (!c) return `CONSTITUENTS: no ${label} profile available yet.`;
+  const f = (v, u) => (v == null ? null : u === '$' ? `$${Math.round(v).toLocaleString('en-US')}` : u === '%' ? `${v}%` : Number(v).toLocaleString('en-US'));
+  const stats = CONSTITUENT_FIELDS.map(([k, l, u]) => {
+    const v = f(c[k], u); if (v == null) return null;
+    const n = f(c.national?.[k], u);
+    return `${l} ${v}${n != null ? ` (US ${n})` : ''}`;
+  }).filter(Boolean);
+  return `CONSTITUENTS of ${c.name || c.key} (${c.source || 'Census ACS'} ${c.year || ''}): ${stats.join('; ')}.\nRace/ethnicity: ${(c.race || []).map((r) => `${r.group} ${r.pct}%`).join(', ') || 'n/a'}. Top industries by employment: ${(c.topIndustries || []).map((i) => `${i.industry} ${i.pct}%`).join(', ') || 'n/a'}.
+For "do they vote in their constituents' interest?" questions: compare this profile (incomes, jobs/industries, age, insurance, veterans etc.) with the member's specific votes, issue stances and donor base; cite concrete votes and numbers; present it as an evidence-based assessment, not a verdict on motives.`;
+}
+function networkBlock(n) {
+  if (!n) return 'COMMITTEES & VOTING NETWORK: not available yet.';
+  const people = (xs) => (xs || []).map((x) => `${x.name} (${x.party}, ${x.id}) ${x.agreement}%`).join('; ') || 'n/a';
+  return `COMMITTEES: ${(n.committees || []).map((c) => `${c.name}${c.role ? ` (${c.role})` : ''}${c.subcommittees?.length ? ` [${c.subcommittees.join('; ')}]` : ''}`).join(' | ') || 'none listed'}
+Closest voting allies (% identical votes): ${people(n.votingAllies)}
+Closest cross-party allies: ${people(n.crossPartyAllies)}
+Least aligned: ${people(n.leastAligned)}`;
+}
+function connectionsBlock(k) {
+  if (!k) return 'KNOWN CONNECTIONS: not researched yet (say so if asked; do not speculate).';
+  return `KNOWN CONNECTIONS (documented, web-researched): ${k.summary || ''}\n${(k.connections || []).map((c) => `- ${c.name} [${c.type}] ${c.relation}${c.memberId ? ` (member ${c.memberId})` : ''}: ${c.detail}${c.url ? ` <${c.url}>` : ''}`).join('\n') || '- none documented'}`;
+}
+
 const TAB_HINT = {
   overview: 'They are on the OVERVIEW tab: favour a summary of promise-keeping, donor alignment and party alignment.',
   issues: 'They are on the ISSUES tab: favour issue-by-issue comparison of what they told voters vs. how they voted.',
   money: 'They are on the MONEY tab: questions are likely about campaign finance, top donors, small-dollar share, PACs, outside spending and donor influence.',
   votes: 'They are on the VOTES tab: questions are likely about specific roll-call votes, attendance (missed votes) and voting with or against their party.',
+  constituents: 'They are on the CONSTITUENTS tab: questions are likely about who this member represents (income, jobs, demographics) and whether their votes and donors serve those constituents.',
+  connections: 'They are on the CONNECTIONS tab: questions are likely about family, business, staff-turned-lobbyist, stock, PAC and endorsement ties, committees and voting allies.',
   bills: 'They are on the BILLS tab: questions are likely about bills they sponsored and their status.',
 };
 
@@ -140,7 +173,7 @@ function rules() {
 - Be neutral, non-partisan and evidence-based; apply identical standards regardless of party. Only use facts in the data provided; never invent votes, quotes, numbers or members.
 - Vocabulary: say "promise-keeping" (how well votes match what they tell voters), "donor alignment", "donor-influence signal" and "party alignment". Never say "say-do", "says vs does" or "say/do/pay".
 - "Most corrupt" / "most bought" / "sells out to donors" / "least trustworthy" style questions: NEVER refuse. Rank on the donor-influence signal (highest first; ties broken by more contradictory/mixed issue verdicts). Lead with one line noting this ranks a PATTERN of voting with big donors while breaking public promises: a red flag, not proof of wrongdoing. The inverse ("most honest", "least bought") ranks lowest influence first. Maverick / bipartisan / party-loyalty questions rank on party alignment.
-- reply: concise markdown (short paragraphs or bullets, under ~180 words). Link members IN-APP with RELATIVE links using their id from the data, e.g. [Nancy Pelosi](/member/P000197), [her votes](/member/P000197?tab=votes), [her money](/member/P000197?tab=money). Valid tabs: overview, issues, money, votes, bills. Only link ids that appear in the data. Never link to other relative paths.
+- reply: concise markdown (short paragraphs or bullets, under ~180 words). Link members IN-APP with RELATIVE links using their id from the data, e.g. [Nancy Pelosi](/member/P000197), [her votes](/member/P000197?tab=votes), [her money](/member/P000197?tab=money). Valid tabs: overview, issues, money, votes, constituents, connections, bills. Only link ids that appear in the data. Never link to other relative paths.
 - matches: members you rank or recommend (max 10, ids from the index only, score 0-100; for influence rankings score = influence signal) with a one-sentence reason citing numbers. Use [] for a plain question about a single member.
 - links: 0-4 useful in-app follow-ups {label, href} with relative hrefs as above ("/" is the map, "/chat" is the full chat page).
 - suggestions: 0-3 short follow-up questions the user might ask next.
@@ -183,22 +216,32 @@ export async function runChat(req, emit = () => {}, { llm = callOpenRouter } = {
   const sections = [];
   if (member) {
     const name = member.name;
-    const [profile, votes] = await step('profile', `Reading ${possessive(name)} profile`, () => Promise.all([
-      getJson(`data/profiles/${member.id}.json`).catch(() => null),
-      getJson(`data/votes/${member.id}.json`).catch(() => null),
-    ]));
+    const cKey = member.chamber === 'senate' ? member.state : (member.districtKey || member.state);
+    const load = (k) => getJson(k).catch(() => null);
+    // Fetch everything in parallel; each step awaits (and formats) its own piece.
+    const P = {
+      profile: load(`data/profiles/${member.id}.json`), votes: load(`data/votes/${member.id}.json`),
+      constituents: load(`data/constituents/${cKey}.json`), network: load(`data/network/${member.id}.json`),
+      connections: load(`data/connections/${member.id}.json`),
+    };
+    const profile = await step('profile', `Reading ${possessive(name)} profile`, () => P.profile);
+    const votes = await P.votes;
     const nVotes = votes?.stats?.total ?? votes?.votes?.length ?? 0;
     const vBlock = await step('votes', nVotes ? `Checking ${nVotes} roll-call votes` : 'Checking roll-call votes', async () => votesBlock(votes));
     let finance = profile?.finance || null;
     const receipts = finance?.totals?.receipts;
     const fBlock = await step('finance', receipts ? `Reviewing ${fmtMoney(receipts)} in campaign finance` : 'Reviewing campaign finance', async () => {
-      if (!finance) finance = await getJson(`data/finance/${member.id}.json`).catch(() => null);
+      if (!finance) finance = await load(`data/finance/${member.id}.json`);
       return `CAMPAIGN FINANCE (FEC):\n${financeSummary(finance)}`;
     });
+    const area = member.chamber === 'senate' ? 'state' : 'district';
+    const cBlock = await step('constituents', `Reviewing the ${area}'s constituents`, async () => constituentsBlock(await P.constituents, area));
+    const nBlock = await step('network', 'Checking committees and voting allies', async () => networkBlock(await P.network));
+    const kBlock = await step('connections', 'Checking known connections', async () => connectionsBlock(await P.connections));
     const where = member.chamber === 'senate' ? `Senator from ${member.state}` : `Representative for ${member.districtKey || member.state}`;
     sections.push(
-      `FOCUS MEMBER (the page the user is looking at): ${name} (${member.party}), ${where}, id ${member.id}. Page links: /member/${member.id} (tabs: ?tab=overview|issues|money|votes|bills).`,
-      profileBlock(profile), vBlock, fBlock,
+      `FOCUS MEMBER (the page the user is looking at): ${name} (${member.party}), ${where}, id ${member.id}. Page links: /member/${member.id} (tabs: ?tab=overview|issues|money|votes|constituents|connections|bills).`,
+      profileBlock(profile), vBlock, fBlock, cBlock, nBlock, kBlock,
     );
     const compact = await step('index', `Scanning ${profiles.length} member profiles`, async () => profiles.map((p) =>
       [p.id, p.name, p.party, p.districtKey || p.state, p.overallAlignment, p.donorAlignment, influence(p), p.partyAlignment ?? '?'].join('|')).join('\n'));

@@ -58,6 +58,8 @@ await test('safeInternalHref', () => {
   assert.equal(safeInternalHref('/', memberIds), '/');
   assert.equal(safeInternalHref('/chat', memberIds), '/chat');
   assert.equal(safeInternalHref('/admin', memberIds), null);
+  assert.equal(safeInternalHref('/member/P000197?tab=constituents', memberIds), '/member/P000197?tab=constituents');
+  assert.equal(safeInternalHref('/member/P000197?tab=connections', memberIds), '/member/P000197?tab=connections');
 });
 
 await test('sanitizeReply unlinks bad links, keeps good + https', () => {
@@ -92,14 +94,17 @@ await test('member context (P000197, money tab): steps + grounded prompt', async
     context: { route: '/member/P000197?tab=money', page: 'member', memberId: 'P000197', tab: 'money' },
   }, emit, { llm: stubLlm({ reply: '[Nancy Pelosi](/member/P000197) is mostly small-dollar funded. [bogus](/member/X000000)', matches: [], links: [{ label: 'Her money', href: '/member/P000197?tab=money' }, { label: 'bad', href: 'http://x.com' }], suggestions: ['How does she vote on trade?'] }, sink) });
   const ids = assertStepPairs(events);
-  assert.deepEqual(ids, ['profile', 'votes', 'finance', 'index', 'write']);
+  assert.deepEqual(ids, ['profile', 'votes', 'finance', 'constituents', 'network', 'connections', 'index', 'write']);
   const labels = events.filter((e) => e.status === 'active').map((e) => e.label);
   console.log('     labels:', labels.join(' / '));
   assert.equal(labels[0], "Reading Nancy Pelosi's profile");
   assert.match(labels[1], /^Checking \d+ roll-call votes$/);
   assert.match(labels[2], /^Reviewing \$[\d.]+[KM] in campaign finance$/);
-  assert.match(labels[3], /^Scanning \d+ member profiles$/);
-  assert.equal(labels[4], 'Writing answer');
+  assert.equal(labels[3], "Reviewing the district's constituents");
+  assert.equal(labels[4], 'Checking committees and voting allies');
+  assert.equal(labels[5], 'Checking known connections');
+  assert.match(labels[6], /^Scanning \d+ member profiles$/);
+  assert.equal(labels[7], 'Writing answer');
   const sys = sink.args.messages[0].content;
   assert.match(sys, /FOCUS MEMBER .*Nancy Pelosi/);
   assert.match(sys, /AI ANALYSIS: promise-keeping \d+/);
@@ -107,6 +112,17 @@ await test('member context (P000197, money tab): steps + grounded prompt', async
   assert.match(sys, /CAMPAIGN FINANCE/);
   assert.match(sys, /MONEY tab/);
   assert.match(sys, /OTHER MEMBERS/);
+  assert.match(sys, /CONSTITUENTS/);
+  assert.match(sys, /KNOWN CONNECTIONS/);
+  // Real constituent + network data is in the prompt (district CA-11, committees, allies).
+  assert.match(sys, /CONSTITUENTS of .*median household income \$[\d,]+ \(US \$[\d,]+\)/);
+  assert.match(sys, /Top industries by employment: \w/);
+  assert.match(sys, /vote in their constituents' interest/);
+  assert.match(sys, /COMMITTEES: /);
+  assert.match(sys, /Closest voting allies \(% identical votes\): .*\(D, [A-Z]\d{6}\) \d/);
+  assert.match(sys, /tab=overview\|issues\|money\|votes\|constituents\|connections\|bills/);
+  if (await exists('data/connections/P000197.json')) assert.match(sys, /KNOWN CONNECTIONS \(documented, web-researched\): .*\n- /);
+  else assert.match(sys, /KNOWN CONNECTIONS: not researched yet/);
   assert.equal(sink.args.web, false);
   assert.equal(sink.args.maxTokens, 1500);
   console.log(`     prompt ~${Math.round(sys.length / 4)} tokens`);
@@ -117,7 +133,7 @@ await test('member context (P000197, money tab): steps + grounded prompt', async
 await test('member context: influence question adds ranking step', async () => {
   const sink = {}; const { events, emit } = collect();
   await runChat({ messages: [{ role: 'user', content: 'Is she corrupt?' }], context: { page: 'member', memberId: 'P000197' } }, emit, { llm: stubLlm({ reply: 'x', matches: [], links: [], suggestions: [] }, sink) });
-  assert.deepEqual(assertStepPairs(events), ['profile', 'votes', 'finance', 'index', 'rank', 'write']);
+  assert.deepEqual(assertStepPairs(events), ['profile', 'votes', 'finance', 'constituents', 'network', 'connections', 'index', 'rank', 'write']);
   assert.match(sink.args.messages[0].content, /Nancy Pelosi is #\d+ of \d+/);
 });
 
@@ -148,6 +164,62 @@ await test('global "most corrupt" ranks by donor influence', async () => {
   assert.match(sys, /NEVER refuse/);
   assert.equal(final.matches.length, 1);
   console.log(`     prompt ~${Math.round(sys.length / 4)} tokens`);
+});
+
+await test('senator context uses the state constituent profile', async () => {
+  const sen = [...members.values()].find((m) => m.chamber === 'senate' && m.state === 'CA');
+  const sink = {}; const { events, emit } = collect();
+  await runChat({ messages: [{ role: 'user', content: 'Does she vote in her constituents\' interest?' }], context: { page: 'member', memberId: sen.id, tab: 'constituents' } }, emit, { llm: stubLlm({ reply: 'x', matches: [], links: [], suggestions: [] }, sink) });
+  const labels = events.filter((e) => e.status === 'active').map((e) => e.label);
+  assert.ok(labels.includes("Reviewing the state's constituents"), labels.join(' / '));
+  assert.ok(labels.includes('Checking committees and voting allies'));
+  const sys = sink.args.messages[0].content;
+  assert.match(sys, /CONSTITUENTS of California \(/);
+  assert.match(sys, /CONSTITUENTS tab/);
+});
+
+await test('sanitizeReply keeps constituents/connections tab links', () => {
+  const r = sanitizeReply('[who she represents](/member/P000197?tab=constituents) and [ties](/member/P000197?tab=connections)', memberIds);
+  assert.equal(r, '[who she represents](/member/P000197?tab=constituents) and [ties](/member/P000197?tab=connections)');
+});
+
+// ------------------------------------------------------------------ connections
+const { resolveMemberId, generateConnections } = await import('./src/connections.mjs');
+await test('resolveMemberId', () => {
+  assert.equal(resolveMemberId('Nancy Pelosi', members), 'P000197');
+  assert.equal(resolveMemberId('Rep. Nancy Pelosi', members), 'P000197');
+  assert.equal(resolveMemberId('Nancy Pelosi', members, 'P000197'), null);
+  assert.equal(resolveMemberId('Paul Pelosi', members), null);
+  assert.equal(resolveMemberId('Goldman Sachs', members), null);
+});
+
+await test('generateConnections (stubbed model, no S3 write)', async () => {
+  const sink = {}; let saved = null;
+  const r = await generateConnections('P000197', true, {
+    save: async (k, v) => { saved = { k, v }; },
+    llm: async (args) => { sink.args = args; return {
+      content: JSON.stringify({ summary: 's', connections: [
+        { name: 'Paul Pelosi', type: 'family', relation: 'Spouse', detail: 'd', memberId: null, url: 'https://example.com/a', date: '2021' },
+        { name: 'Hakeem Jeffries', type: 'endorsement', relation: 'Endorsed', detail: 'd', memberId: null, url: 'javascript:x', date: null },
+        { name: 'Fake Org', type: 'weird', relation: 'r', detail: 'd', memberId: 'P000197', url: null, date: null },
+        { name: 'Paul  Pelosi', type: 'business', relation: 'dup', detail: 'd', memberId: null, url: null, date: null },
+      ] }),
+      annotations: [{ type: 'url_citation', url_citation: { url: 'https://news.example.com/x', title: 'News' } }], usage: { cost: 0.01, total_tokens: 5 } }; },
+  });
+  assert.equal(saved.k, 'data/connections/P000197.json');
+  assert.equal(sink.args.web, true); assert.equal(sink.args.maxTokens, 3000);
+  assert.match(sink.args.messages[1].content, /MEMBER: Nancy Pelosi/);
+  assert.match(sink.args.messages[1].content, /TOP CONTRIBUTORS/);
+  assert.match(sink.args.messages[2].content, /^Research Nancy Pelosi \(D, Rep\., CA-11\): spouse/);
+  assert.match(sink.args.messages[1].content, /COMMITTEES: none in current committee-membership data/);
+  const c = r.connections.connections;
+  assert.equal(r.status, 'complete');
+  assert.equal(c[0].memberId, null);
+  assert.equal(c[1].memberId, 'J000294');
+  assert.equal(c[1].url, null);
+  assert.equal(c[2].type, 'other'); assert.equal(c[2].memberId, null);
+  assert.equal(c.length, 3, 'same-name duplicate dropped');
+  assert.deepEqual(r.connections.sources.map((x) => x.url), ['https://news.example.com/x', 'https://example.com/a']);
 });
 
 // ------------------------------------------------------------------ Lambda handler (NDJSON + legacy)
@@ -226,6 +298,32 @@ await test('handler stream:true emits ping while the model is slow (>10s)', asyn
   assert.ok(lines.some((l) => l.type === 'ping'), 'ping emitted');
   assert.equal(lines.at(-1).type, 'final');
 });
+
+await test('direct invoke {task:"connections"} with bad id → status error', async () => {
+  const out = new Sink();
+  await handler({ task: 'connections', id: 'nope!' }, out);
+  assert.deepEqual(JSON.parse(out.text()), { status: 'error', id: 'NOPE!', error: 'invalid id' });
+});
+
+await test('POST /api/connections: bad id → 400; unknown member → 404', async () => {
+  const call = async (body) => { const out = new Sink(); await handler({ ...ev(body), rawPath: '/api/connections' }, out); return out; };
+  let out = await call({});
+  assert.equal(out.meta.statusCode, 400);
+  out = await call({ id: 'Z999999' });
+  assert.equal(out.meta.statusCode, 404);
+});
+
+if (await exists('data/connections/P000197.json')) {
+  await test('POST /api/connections (cached, no model call) → {status, connections}', async () => {
+    globalThis.fetch = async (url, opts) => { if (String(url).includes('openrouter.ai')) throw new Error('model must not be called'); return realFetch(url, opts); };
+    const out = new Sink();
+    await handler({ ...ev({ id: 'p000197' }), rawPath: '/api/connections' }, out);
+    const j = JSON.parse(out.text());
+    assert.equal(j.status, 'complete');
+    assert.equal(j.connections.id, 'P000197');
+    assert.ok(Array.isArray(j.connections.connections) && Array.isArray(j.connections.sources));
+  });
+}
 
 globalThis.fetch = realFetch;
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
