@@ -130,6 +130,15 @@ try {
   console.log("reindex skipped:", e.message);
 }
 
+// Mirror the fresh index into Supabase (public.member_scores) for the home leaderboards.
+if (TASK === "generate") {
+  try {
+    console.log((await sh("node", [join(ROOT, "scripts/sync-supabase.mjs")])).stdout.trim());
+  } catch (e) {
+    console.log("supabase sync skipped:", String(e.stderr || e.message).slice(0, 200));
+  }
+}
+
 const endCredit = await creditRemaining(key).catch(() => NaN);
 console.log(`done: ${ok} ok, ${fail} failed, spent ≈ $${(startCredit - endCredit).toFixed(2)}, $${Number(endCredit).toFixed(2)} left`);
 if (failures.length) console.log("failed ids:", failures.map((f) => f.id).join(","));
