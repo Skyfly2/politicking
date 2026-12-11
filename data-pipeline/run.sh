@@ -15,6 +15,7 @@ echo "== votes";     node build-votes.mjs
 echo "== geo";       node build-geo.mjs
 # FEC bulk files (no rate limit). Live API calls only if FEC_API_BUDGET>0 (results cached in .cache/fec_by_size.json).
 echo "== finance";   node build-finance.mjs
+echo "== constituents"; node build-constituents.mjs
 
 echo "== output"
 du -sh out/data
