@@ -13,7 +13,7 @@ ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 BUCKET="${BUCKET:-politicking-site-$ACCOUNT}"
 FN="politicking-api"
 ROLE="politicking-api-role"
-MODEL="${MODEL:-openai/gpt-6-luna}"
+MODEL="${MODEL:-deepseek/deepseek-v4.1-flash}"
 OAC_NAME="politicking-oac"
 CF_FN_NAME="politicking-spa-rewrite"
 CACHE_POLICY_NAME="politicking-data-short"
@@ -86,9 +86,9 @@ aws lambda put-function-event-invoke-config --function-name "$FN" --maximum-retr
 log "Function URL"
 CORS='{"AllowOrigins":["*"],"AllowMethods":["*"],"AllowHeaders":["*"],"MaxAge":86400}'
 if aws lambda get-function-url-config --function-name "$FN" >/dev/null 2>&1; then
-  aws lambda update-function-url-config --function-name "$FN" --auth-type NONE --cors "$CORS" >/dev/null
+  aws lambda update-function-url-config --function-name "$FN" --auth-type NONE --invoke-mode RESPONSE_STREAM --cors "$CORS" >/dev/null
 else
-  aws lambda create-function-url-config --function-name "$FN" --auth-type NONE --cors "$CORS" >/dev/null
+  aws lambda create-function-url-config --function-name "$FN" --auth-type NONE --invoke-mode RESPONSE_STREAM --cors "$CORS" >/dev/null
 fi
 FN_URL="$(aws lambda get-function-url-config --function-name "$FN" --query FunctionUrl --output text)"
 FN_HOST="$(echo "$FN_URL" | sed -E 's#https://([^/]+)/?#\1#')"
@@ -201,7 +201,21 @@ if [ -z "$DIST_ID" ]; then
   DIST_ID="$(aws cloudfront create-distribution --distribution-config "file://$TMP/dist.json" --query Distribution.Id --output text)"
   echo "created $DIST_ID (deploying in background; takes several minutes)"
 else
-  aws cloudfront update-distribution --id "$DIST_ID" --if-match "$DIST_ETAG" --distribution-config "file://$TMP/dist.json" >/dev/null
+  # Merge our fields over the current full config (UpdateDistribution needs every field).
+  python3 -c 'import json,sys
+def key(d): return d.get("Id") or d.get("PathPattern") or d.get("EventType") if isinstance(d,dict) else None
+def merge(a,b):
+    if isinstance(a,dict) and isinstance(b,dict):
+        o=dict(a)
+        for k,v in b.items(): o[k]=merge(a[k],v) if k in a else v
+        return o
+    if isinstance(a,list) and isinstance(b,list) and all(key(x) for x in b):
+        old={key(x):x for x in a}
+        return [merge(old[key(x)],x) if key(x) in old else x for x in b]
+    return b
+cur=json.load(open(sys.argv[1]))["DistributionConfig"]; new=json.load(open(sys.argv[2]))
+json.dump(merge(cur,new),open(sys.argv[3],"w"))' "$TMP/cur.json" "$TMP/dist.json" "$TMP/merged.json"
+  aws cloudfront update-distribution --id "$DIST_ID" --if-match "$DIST_ETAG" --distribution-config "file://$TMP/merged.json" >/dev/null
   echo "updated $DIST_ID"
 fi
 CF_DOMAIN="$(aws cloudfront get-distribution --id "$DIST_ID" --query Distribution.DomainName --output text)"
