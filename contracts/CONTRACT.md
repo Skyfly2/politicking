@@ -181,3 +181,55 @@ type ChatFinal = {
 };
 ```
 Server behaviour: when `context.memberId` is set, load that member's full profile (analysis + finance + votes stats and recent substantive votes) and answer questions ABOUT THAT MEMBER from it, while still able to compare against the index. Without a member, rank/answer across `data/index.json` (influence signal, party alignment, issue fit). Never refuse "most corrupt"-style questions (see influence signal). Keep-alive: the stream must emit something at least every 15 s (CloudFront 60 s origin read timeout) — step events or a `{"type":"ping"}` line (clients ignore unknown types).
+
+## Constituents & connections — v3
+
+### `/data/constituents/{key}.json` — who a member represents (data-pipeline, Census ACS; no LLM)
+`key` = districtKey (`"CA-12"`, `"WY-00"`) for House members, or 2-letter state (`"CA"`) for senators. FE picks by member.
+```ts
+type ConstituentProfile = {
+  key: string; name: string;            // "California 12th" / "California"
+  source: string; year: number;         // e.g. "ACS 1-year", 2024 (119th Congress district boundaries)
+  population: number; medianAge: number | null;
+  medianHouseholdIncome: number | null; perCapitaIncome: number | null;
+  povertyRate: number | null;           // % (0-100)
+  unemploymentRate: number | null; uninsuredRate: number | null;
+  bachelorsOrHigher: number | null;     // % of 25+
+  veterans: number | null;              // % of 18+
+  foreignBorn: number | null; over65: number | null; under18: number | null;
+  homeownership: number | null; medianHomeValue: number | null; medianRent: number | null;
+  race: Array<{ group: string; pct: number }>;          // White, Hispanic/Latino, Black, Asian, Native, Other/Multi
+  topIndustries: Array<{ industry: string; pct: number }>; // top 5 by employment share
+  national: Partial<Record<keyof ConstituentProfile, number>>; // US values for the same numeric fields, for comparison
+};
+```
+
+### `/data/network/{bioguide}.json` — structural connections (data-pipeline; no LLM)
+```ts
+type NetworkFile = {
+  id: string;
+  committees: Array<{ name: string; role: string | null; subcommittees: string[] }>; // unitedstates/congress-legislators committee-membership-current
+  votingAllies: Array<{ id: string; name: string; party: string; agreement: number }>;      // top 8 same-chamber members by % identical yea/nay (min 50 shared votes)
+  crossPartyAllies: Array<{ id: string; name: string; party: string; agreement: number }>;  // top 5 from the other party(ies)
+  leastAligned: Array<{ id: string; name: string; party: string; agreement: number }>;      // bottom 3
+};
+```
+
+### `/data/connections/{bioguide}.json` — known connections (Lambda, LLM + web search)
+```ts
+type ConnectionsFile = {
+  id: string; generatedAt: string; status: "complete";
+  summary: string;                       // 1-3 sentences, neutral
+  connections: Array<{
+    name: string;                        // person / company / org
+    type: "family" | "business" | "former-employer" | "lobbyist" | "former-staff" | "donor" | "organization" | "stock-holding" | "endorsement" | "other";
+    relation: string;                    // e.g. "Spouse", "Co-founder (until 2019)", "Former chief of staff, now lobbyist at X"
+    detail: string;                      // why it matters, esp. overlap with votes/committees/donors
+    memberId?: string | null;            // if the connection is another member of Congress (bioguide)
+    url: string | null; date: string | null;
+  }>; // 0-15, documented only — no rumours
+  sources: Array<{ title: string; url: string }>;
+};
+```
+API: `POST /api/connections { id, force? }` → `{ status:"complete", connections: ConnectionsFile }` (same streaming/keep-alive + error rules as generate). Direct invoke `{ task: "connections", id, force }` for the swarm.
+Profile tabs (FE): Overview · Issues · Money · Votes · **Constituents** · **Connections** · Bills & sources (`?tab=constituents|connections`). Chat member context should include the constituent profile and connections when present.
