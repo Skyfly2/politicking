@@ -261,13 +261,22 @@ export default function UsMap() {
             </>
           )}
         </div>
-        {zoomState && (
-          <button className="btn ghost sm" onClick={() => zoomTo(null)}>
-            ← {STATE_NAMES[zoomState]} · Reset
-          </button>
-        )}
       </div>
       <div className="map-wrap" ref={wrapRef} onPointerLeave={clearHover}>
+        {zoomState && (
+          <button
+            className="btn sm map-back"
+            onClick={() => zoomTo(null)}
+            aria-label="Zoom back out to the full map"
+            style={{
+              position: "absolute", top: 10, left: 10, zIndex: 3,
+              background: "var(--panel)", border: "1px solid var(--line)", boxShadow: "var(--shadow)",
+              animation: "fadein .2s ease",
+            }}
+          >
+            ← All states <span style={{ opacity: 0.6 }}>· {STATE_NAMES[zoomState]}</span>
+          </button>
+        )}
         {err && <div className="map-msg">Map data unavailable — {err.message}</div>}
         {!err && (!paths || !dir) && <div className="skel map-skel" />}
         {paths && dir && (
