@@ -8,3 +8,4 @@ dist/
 data-pipeline/.cache/
 data-pipeline/out/
 infra/outputs.json
+scripts/.swarm-log.jsonl
