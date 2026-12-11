@@ -1,0 +1,11 @@
+{
+  "name": "politicking-data-pipeline",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build-members.mjs && node build-votes.mjs && node build-geo.mjs"
+  },
+  "devDependencies": {
+    "mapshaper": "^0.6.102"
+  }
+}
