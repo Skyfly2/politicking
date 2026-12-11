@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+*.zip
+.secrets/
+.DS_Store
+data-pipeline/.cache/
+data-pipeline/out/
+infra/outputs.json
