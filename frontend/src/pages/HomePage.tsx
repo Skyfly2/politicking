@@ -8,7 +8,7 @@ export default function HomePage() {
         <div>
           <div className="kicker">Congress, district by district</div>
           <h1>
-            Figure out who&rsquo;s <span className="hl-pay">influencing</span> your servant&rsquo;s votes.
+            Who&rsquo;s <span className="hl-pay">influencing</span> your public servant?
           </h1>
         </div>
       </header>
