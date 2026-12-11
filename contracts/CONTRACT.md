@@ -12,6 +12,7 @@ Browser ──► CloudFront (https://<dist>.cloudfront.net)
 ```
 - One bucket. Site files at `s3://BUCKET/` root (index.html, assets/), data at `s3://BUCKET/data/...`. CloudFront default behavior → S3 (OAC); `/api/*` behavior → Lambda Function URL (no caching, all methods, forward body/query).
 - Frontend uses RELATIVE URLs only (`/data/...`, `/api/...`). In `vite dev`, proxy `/data` and `/api` to `VITE_PROXY_TARGET` (the CloudFront URL).
+- Keys may be missing at first: datagov key falls back to `DEMO_KEY` (heavily rate-limited — cache + backoff on 429). If the OpenRouter key is missing, `/api/generate` and `/api/chat` return HTTP 503 `{ status:"error", error:"OPENROUTER key not configured" }`.
 - Secrets: SSM Parameter Store SecureString `/politicking/openrouter_api_key`, `/politicking/datagov_api_key` (api.data.gov key; works for FEC + Congress.gov). Lambda reads them at cold start.
 - LLM: OpenRouter, model `openai/gpt-6-luna`, web search via `plugins: [{ "id": "web", "max_results": 8 }]`. No memory, stateless.
 
@@ -44,8 +45,8 @@ type MembersFile = { generatedAt: string; members: Member[] };
 ```
 
 ### `/data/geo/districts.topo.json` — TopoJSON, object name `districts`
-119th Congress (2024–2026 elections) districts, Census cartographic boundary 1:20m (or 500k simplified), **already projected to AlbersUSA** (d3.geoAlbersUsa, scale 1300, translate [487.5, 305], i.e. 975×610 viewBox) so the FE renders with `d3.geoPath(null)` / `geoIdentity`. Feature properties: `{ key: "CA-12", state: "CA", district: 12, name: "California 12th" }`. Only 50 states (+ optionally DC delegate excluded). Must total 435 features.
-### `/data/geo/states.topo.json` — object name `states`, same projection, properties `{ state: "CA", name: "California" }`.
+119th Congress (2024–2026 elections) districts from Census `cb_2024_us_cd119_20m`, **pre-projected with mapshaper `-proj albersusa`** (AK/HI inset) and simplified (target < 600 KB). FE renders with `d3.geoPath(d3.geoIdentity().reflectY(true).fitSize([975, 610], <states FeatureCollection>))` — use the SAME projection object for districts and states. Feature properties: `{ key: "CA-12", state: "CA", district: 12, name: "California 12th" }`. Only 50 states (DC/territories excluded). Must total 435 features. Note `members.json` also contains non-voting delegates (DC, PR, GU, VI, AS, MP) — keep them in the directory (sidebar), they just have no map shape. Districts with no current member (vacancies) render gray.
+### `/data/geo/states.topo.json` — object name `states`, same projection (dissolved from districts or from `cb_2024_us_state_20m`, 50 states only), properties `{ state: "CA", name: "California" }`.
 
 ### `/data/votes/{bioguide}.json` — roll-call record (built by data-pipeline from Voteview 119th Congress)
 ```ts
