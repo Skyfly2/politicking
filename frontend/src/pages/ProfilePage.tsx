@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { generateProfile, getFinance, getProfile, getVotes } from "../api";
 import { STATE_NAMES, DELEGATE_STATES, fmtMoney, partyName, useDirectory } from "../store";
+import { GenArt } from "../brand/Loaders";
+import EmptyState from "../brand/EmptyState";
 import type { Analysis, Finance, IssueComparison, Member, Profile, Verdict, VotesFile } from "../types";
 
 // ---------- async helper bound to a member id ----------
@@ -162,8 +164,10 @@ function Generating({ started }: { started: number }) {
   const pct = Math.min(95, 100 * (1 - Math.exp(-secs / 45)));
   return (
     <div className="gen card">
+      <div className="gen-art">
+        <GenArt />
+      </div>
       <div className="gen-top">
-        <div className="pulse" />
         <div>
           <div className="gen-title">Generating analysis</div>
           <div className="gen-line" key={idx}>
@@ -174,9 +178,6 @@ function Generating({ started }: { started: number }) {
       </div>
       <Bar pct={pct} tone="accent" />
       <div className="gen-foot">First-time analysis takes 30–120s. Money and votes below load independently.</div>
-      <div className="gen-skel">
-        <Skel h={14} n={3} />
-      </div>
     </div>
   );
 }
@@ -578,12 +579,15 @@ function MemberProfile({ id }: { id: string }) {
 
   if (dir && !member && profileSt.status !== "loading") {
     return (
-      <div className="page center">
-        <h2>Member not found</h2>
-        <p className="muted">No member with id “{id}”.</p>
-        <Link to="/" className="btn">
-          Back to map
-        </Link>
+      <div className="page">
+        <EmptyState kind="notfound" title="No one by that ID in this Congress.">
+          <p className="muted">
+            We couldn’t find a member with id “{id}”. Maybe they retired, maybe the link lost a letter.
+          </p>
+          <Link to="/" className="btn primary">
+            Back to the map
+          </Link>
+        </EmptyState>
       </div>
     );
   }
@@ -617,13 +621,14 @@ function MemberProfile({ id }: { id: string }) {
             <Generating started={gen.started} />
           ) : gen.state === "error" || profileSt.status === "error" ? (
             <div className="card err">
-              <div className="gen-title">Analysis unavailable</div>
-              <p className="muted">
-                {gen.state === "error" ? gen.error : profileSt.status === "error" ? profileSt.error : ""}
-              </p>
-              <button className="btn" onClick={() => (profileSt.status === "error" ? reloadProfile() : run())}>
-                Retry
-              </button>
+              <EmptyState kind="error" title="The record got cagey on us." compact>
+                <p className="muted">
+                  Analysis unavailable: {gen.state === "error" ? gen.error : profileSt.status === "error" ? profileSt.error : ""}
+                </p>
+                <button className="btn primary" onClick={() => (profileSt.status === "error" ? reloadProfile() : run())}>
+                  Try again
+                </button>
+              </EmptyState>
             </div>
           ) : (
             <div className="card">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { postChat, prefetchIntent } from "../api";
 import Markdown from "../components/Markdown";
+import { Thinking } from "../brand/Loaders";
 import { districtLabel, partyName, useDirectory } from "../store";
 import type { ChatMatch, ChatMessage } from "../types";
 
@@ -115,10 +116,8 @@ export default function ChatPage() {
           </div>
         ))}
         {busy && (
-          <div className="msg assistant typing" aria-label="Thinking">
-            <span />
-            <span />
-            <span />
+          <div className="msg assistant">
+            <Thinking />
           </div>
         )}
         <div ref={endRef} />

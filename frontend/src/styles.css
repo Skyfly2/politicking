@@ -6,9 +6,13 @@
   --line-2: #d4cfc3;
   --text: #1b1d22;
   --muted: #6b6d74;
+  /* brand: ink + civic gold + paper. Party hues below are DATA ONLY. */
+  --brand-ink: #14161b;
+  --paper: #f6f4ef;
   --ink: #14161b;
-  --gold: #f5c451;
-  --accent: #2b59c3;
+  --gold: #f2b83b;
+  --gold-deep: #b9811a;
+  --accent: #0d7a8a; /* links/focus: civic teal, deliberately not red or blue */
   --D: #2f6fde;
   --D-soft: #dbe7fb;
   --R: #d8433b;
@@ -22,8 +26,12 @@
   --bad: #d8433b;
   --shadow: 0 1px 2px rgba(20, 22, 27, 0.05), 0 4px 16px rgba(20, 22, 27, 0.05);
   --radius: 12px;
-  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  /* type: system stacks only (zero network, zero layout shift) */
+  --font-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --sans: var(--font-body);
+  --serif: var(--font-display);
   --side-w: 300px;
   --top-h: 56px;
   color-scheme: light;
@@ -38,7 +46,9 @@
     --text: #e8e9ec;
     --muted: #9095a0;
     --ink: #e8e9ec;
-    --accent: #7aa2ff;
+    --gold: #f5c451;
+    --gold-deep: #d9a032;
+    --accent: #4cc3d1;
     --D: #4c86f0;
     --D-soft: #1c2b48;
     --R: #e5574f;
