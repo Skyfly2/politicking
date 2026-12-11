@@ -14,18 +14,21 @@ function useDebounced<T>(value: T, ms: number) {
 }
 
 const MemberLink = memo(function MemberLink({ m, senate }: { m: Member; senate?: boolean }) {
-  const label = senate ? m.name : `${districtLabel(m)} · ${m.name}`;
+  const num = senate ? "" : m.district ? String(m.district) : "AL";
   return (
     <NavLink
       to={`/member/${m.id}`}
       className="mlink"
+      title={`${m.name}, ${districtLabel(m)}`}
       onPointerEnter={() => prefetchIntent(m.id)}
       onPointerLeave={() => prefetchIntent(null)}
       onFocus={() => prefetchIntent(m.id)}
     >
-      <span className={`dot p-${m.party}`} />
-      <span className="mlink-name">{label}</span>
-      <span className="mlink-party">({m.party})</span>
+      <span className="mlink-d">{num}</span>
+      <span className="mlink-name">{m.name}</span>
+      <span className={`mlink-party t-${m.party}`} title={m.party === "D" ? "Democrat" : m.party === "R" ? "Republican" : "Independent"}>
+        {m.party}
+      </span>
     </NavLink>
   );
 });

@@ -33,18 +33,17 @@ function partyPct(r: number | null | undefined): number | null {
 function Score({ label, value, hint, neutral }: { label: string; value: number | null | undefined; hint: string; neutral?: boolean }) {
   const v = value == null ? null : Math.max(0, Math.min(100, Math.round(value)));
   const tone = v == null ? "na" : neutral ? "neutral" : v >= 70 ? "good" : v >= 40 ? "mid" : "bad";
-  const R = 34, C = 2 * Math.PI * R;
   return (
     <div className={`score tone-${tone}`}>
-      <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden>
-        <circle cx="40" cy="40" r={R} className="ring-bg" />
-        <circle cx="40" cy="40" r={R} className="ring" strokeDasharray={`${((v ?? 0) / 100) * C} ${C}`} transform="rotate(-90 40 40)" />
-        <text x="40" y="46" textAnchor="middle">{v ?? "–"}</text>
-      </svg>
-      <div>
-        <div className="score-label">{label}</div>
-        <div className="score-hint">{hint}</div>
+      <div className="score-label">{label}</div>
+      <div className="score-fig" aria-label={v == null ? `${label}: no score` : `${label}: ${v} out of 100`}>
+        <span className="score-v">{v ?? "—"}</span>
+        <span className="score-of">/100</span>
       </div>
+      <div className="gauge" aria-hidden>
+        <i style={{ transform: `scaleX(${(v ?? 0) / 100})` }} />
+      </div>
+      <div className="score-hint">{hint}</div>
     </div>
   );
 }
@@ -55,13 +54,13 @@ const VERDICT_LABEL: Record<Verdict, string> = {
   contradictory: "Contradictory",
   "insufficient-data": "Not enough data",
 };
-function VerdictPill({ v }: { v: Verdict }) {
+function VerdictStamp({ v }: { v: Verdict }) {
   return <span className={`verdict v-${v}`}>{VERDICT_LABEL[v] ?? v}</span>;
 }
 function Bar({ pct, tone }: { pct: number; tone?: string }) {
   return (
     <div className="bar">
-      <div className={`bar-fill ${tone ?? ""}`} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+      <div className={`bar-fill ${tone ?? ""}`} style={{ transform: `scaleX(${Math.max(0, Math.min(100, pct)) / 100})` }} />
     </div>
   );
 }
@@ -108,9 +107,9 @@ function Header({ m }: { m: Member }) {
       <img className="phead-photo" src={m.photo} alt={m.name} width={112} height={137} />
       <div className="phead-main">
         <div className="phead-kicker">
-          <span className={`pill p-${m.party}`}>{partyName(m.party)}</span>
-          {m.districtKey && m.chamber === "house" && <span className="pill ghost">{m.districtKey}</span>}
-          {m.senateClass && <span className="pill ghost">Class {m.senateClass}</span>}
+          <span className={`pmark p-${m.party}`}>{partyName(m.party)}</span>
+          {m.districtKey && m.chamber === "house" && <span>{m.districtKey}</span>}
+          {m.senateClass && <span>Class {m.senateClass}</span>}
         </div>
         <h1>{m.name}</h1>
         <div className="phead-where">{where}</div>
@@ -187,15 +186,15 @@ function Generating({ started }: { started: number }) {
 
 function IssueCard({ it }: { it: IssueComparison }) {
   return (
-    <article className={`issue card vb-${it.verdict}`}>
-      <div className="issue-head">
+    <article className={`issue vb-${it.verdict}`}>
+      <header className="issue-head">
         <h3>{it.issue}</h3>
-        <VerdictPill v={it.verdict} />
+        <VerdictStamp v={it.verdict} />
         <div className="issue-score">
-          <Bar pct={it.alignmentScore} tone={it.alignmentScore >= 70 ? "good" : it.alignmentScore >= 40 ? "mid" : "bad"} />
-          <span>{Math.round(it.alignmentScore)}</span>
+          <span className="issue-n">{Math.round(it.alignmentScore)}</span>
+          <span className="col-k">alignment</span>
         </div>
-      </div>
+      </header>
       <div className="issue-cols">
         <div className="issue-col">
           <div className="col-k">Public stance</div>
@@ -260,17 +259,14 @@ function AnalysisView({ a, party, onRegen }: { a: Analysis; party: number | null
         </div>
         <p className="summary">{a.summary}</p>
         {a.tags?.length > 0 && (
-          <div className="tags">
-            {a.tags.map((t) => (
-              <span key={t} className="tag">
-                {t}
-              </span>
-            ))}
-          </div>
+          <p className="tags">
+            <span className="col-k">Filed under</span>
+            {a.tags.join(" · ")}
+          </p>
         )}
         {a.redFlags?.length > 0 && (
-          <div className="flags card">
-            <div className="col-k">Red flags</div>
+          <div className="flags">
+            <h3>Red flags</h3>
             <ul>
               {a.redFlags.map((f, i) => (
                 <li key={i}>{f}</li>
@@ -348,7 +344,7 @@ function Money({ f, a }: { f: Finance | null; a: Analysis | null }) {
               <div className="hrow" key={b.bucket}>
                 <span className="hrow-k">{b.bucket}</span>
                 <div className="hbar">
-                  <div style={{ width: `${(b.pct / maxBucket) * 100}%` }} />
+                  <div style={{ transform: `scaleX(${b.pct / maxBucket})` }} />
                 </div>
                 <span className="hrow-v">
                   {Math.round(b.pct)}% <span className="muted">{fmtMoney(b.total)}</span>
@@ -395,7 +391,7 @@ function Money({ f, a }: { f: Finance | null; a: Analysis | null }) {
                   </td>
                   <td className="w-bar">
                     <div className="hbar thin">
-                      <div className={o.supportOppose === "support" ? "sup" : "opp"} style={{ width: `${(o.total / maxOut) * 100}%` }} />
+                      <div className={o.supportOppose === "support" ? "sup" : "opp"} style={{ transform: `scaleX(${o.total / maxOut})` }} />
                     </div>
                   </td>
                   <td className="num">{fmtMoney(o.total)}</td>
@@ -665,11 +661,7 @@ function MemberProfile({ id }: { id: string }) {
             </div>
           ) : (
             <div className="card">
-              <div className="scores">
-                <Skel h={80} w="30%" />
-                <Skel h={80} w="30%" />
-                <Skel h={80} w="30%" />
-              </div>
+              <Skel h={150} />
               <Skel h={14} n={3} />
             </div>
           )}

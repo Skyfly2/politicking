@@ -14,6 +14,8 @@ const ChatPage = lazy(() => import("./pages/ChatPage"));
 loadDirectory().catch(() => {});
 loadGeo().catch(() => {});
 
+const DATELINE = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+
 export default function App() {
   const loc = useLocation();
   const [navOpen, setNavOpen] = useState(false);
@@ -29,6 +31,7 @@ export default function App() {
         <Link to="/" className="brand" aria-label="Politicking — home">
           <Logo />
         </Link>
+        <span className="dateline">{DATELINE}</span>
         <nav className="topnav">
           <NavLink to="/" end>
             Map

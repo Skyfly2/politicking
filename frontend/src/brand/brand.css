@@ -8,12 +8,10 @@
 .crown-gem { fill: var(--gold); }
 .crown-tick { fill: none; stroke: var(--brand-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .brand { gap: 10px; }
-.wordmark { display: inline-block; padding-top: 0.5em; font-family: var(--font-display); font-weight: 400; font-size: 22px; letter-spacing: -0.02em; line-height: 1; color: var(--text); }
+.wordmark { display: inline-block; padding-top: 0.5em; font-family: var(--font-wordmark, Georgia, serif); font-variation-settings: "opsz" 60; font-weight: 400; font-size: 30px; letter-spacing: -0.025em; line-height: 1; color: var(--text); }
 .wm-king { position: relative; display: inline-block; font-weight: 700; color: var(--king); letter-spacing: -0.01em; }
 .wm-crown { position: absolute; left: 50%; top: -0.66em; width: 0.98em; height: auto; transform: translateX(-50%); transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .brand:hover .wm-crown { transform: translateX(-50%) translateY(-2px) rotate(-6deg); }
-.brand-tag { margin-left: 2px; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 20px; font: 600 10.5px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; align-self: center; margin-top: 0.5em; }
-@media (max-width: 560px) { .brand-tag { display: none; } }
 
 /* ---------- spinner ---------- */
 .spin { display: inline-block; vertical-align: middle; }
@@ -26,18 +24,17 @@
 
 /* ---------- generating illustration ---------- */
 .gen { overflow: hidden; }
-.gen-art { display: flex; justify-content: center; padding: 4px 0 10px; margin: -4px -18px 12px; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--gold) 9%, transparent), transparent 70%); }
 .ga { width: 100%; max-width: 360px; height: auto; aspect-ratio: 260 / 128; display: block; overflow: visible; }
-.ga-card { fill: var(--panel); stroke: var(--line-2); stroke-width: 1.5; }
+.ga-card { fill: var(--paper); stroke: var(--ink); stroke-width: 1.25; }
 .ga-tail-f { fill: var(--panel); }
-.ga-tail { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-linejoin: round; }
-.ga-k { font: 700 7px var(--font-mono); letter-spacing: 0.12em; fill: var(--muted); }
-.ga-line { fill: var(--line-2); }
+.ga-tail { fill: none; stroke: var(--ink); stroke-width: 1.25; stroke-linejoin: round; }
+.ga-k { font: 800 8px var(--font-display); letter-spacing: 0.14em; fill: var(--ink); }
+.ga-line { fill: var(--ink); opacity: 0.32; }
 .ga-read { animation: ga-read 3.2s ease-in-out infinite; }
 .ga-read.d2 { animation-delay: 0.5s; } .ga-read.d3 { animation-delay: 1s; }
 @keyframes ga-read { 0%, 100% { opacity: 1; } 45% { opacity: 0.35; } }
-.ga-dash { stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
-.ga-box { fill: var(--panel); stroke: var(--line-2); stroke-width: 1.5; }
+.ga-dash { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
+.ga-box { fill: var(--paper); stroke: var(--ink); stroke-width: 1.25; }
 .ga-check { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; animation: ga-check 6s ease-out infinite; }
 .ga-check.c1 { animation-delay: 1.2s; } .ga-check.c2 { animation-delay: 2.4s; }
 @keyframes ga-check { 0%, 18% { opacity: 0; transform: scale(0.4); } 26% { opacity: 1; transform: scale(1.15); } 32%, 82% { opacity: 1; transform: scale(1); } 92%, 100% { opacity: 0; transform: scale(1); } }
@@ -49,20 +46,20 @@
 .ga-coin-i { fill: none; stroke: var(--gold-deep); stroke-width: 1; opacity: 0.7; }
 .ga-mag { animation: ga-mag 7s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
 @keyframes ga-mag { 0%, 8% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(-6px, 6px) rotate(-4deg); } 46%, 54% { transform: translate(146px, 0) rotate(6deg); } 75% { transform: translate(152px, 12px) rotate(2deg); } 100% { transform: translate(0, 0) rotate(0deg); } }
-.ga-lens { fill: color-mix(in srgb, var(--panel) 55%, transparent); stroke: var(--ink); stroke-width: 3; }
+.ga-lens { fill: color-mix(in srgb, var(--paper) 55%, transparent); stroke: var(--ink); stroke-width: 3; }
 .ga-handle { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
 .ga-glint { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; }
 .gen-progress { display: flex; align-items: center; gap: 10px; }
 
 /* ---------- skeleton accent (transform-only shimmer) ---------- */
-.skel { position: relative; overflow: hidden; background: var(--panel-2); animation: none; }
+.skel { position: relative; overflow: hidden; background: var(--paper-2); animation: none; border-radius: 0; }
 .skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 16%, transparent) 50%, transparent); transform: translateX(-100%); animation: sweep 1.5s ease-in-out infinite; }
 @keyframes sweep { to { transform: translateX(100%); } }
 
 /* ---------- chat thinking ---------- */
-.think { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: var(--muted); font-size: 13px; }
+.think { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: var(--ink-2); font-size: 15px; font-style: italic; }
 .think svg { flex: none; overflow: visible; animation: think-bob 2.4s ease-in-out infinite; }
-.think-b { fill: var(--panel); stroke: var(--line-2); stroke-width: 1.5; stroke-linejoin: round; }
+.think-b { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
 .think-d { fill: var(--gold-deep); transform-box: fill-box; transform-origin: center; animation: think-dot 1.2s ease-in-out infinite; }
 .think-d.d2 { animation-delay: 0.15s; fill: var(--muted); } .think-d.d3 { animation-delay: 0.3s; fill: var(--ink); }
 @keyframes think-dot { 0%, 70%, 100% { opacity: 0.35; transform: translateY(0) scale(0.85); } 35% { opacity: 1; transform: translateY(-3px) scale(1); } }
@@ -73,18 +70,18 @@
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 28px 16px; }
 .empty.compact { padding: 12px 8px; }
 .empty.compact .ea { width: 120px; height: 80px; }
-.empty-t { font-size: 22px; margin-top: 6px; }
-.empty.compact .empty-t { font-size: 17px; }
-.empty p { margin: 0 0 10px; max-width: 440px; }
+.empty-t { font-weight: 900; font-size: 34px; text-transform: uppercase; margin-top: 10px; }
+.empty.compact .empty-t { font-size: 24px; }
+.empty p { margin: 0 0 12px; max-width: 440px; font-size: 16px; font-style: italic; }
 .ea { display: block; overflow: visible; }
-.ea-shadow { fill: var(--line); }
-.ea-box { fill: var(--panel); stroke: var(--line-2); stroke-width: 1.5; }
-.ea-lid { fill: var(--panel-2); stroke: var(--line-2); stroke-width: 1.5; }
+.ea-shadow { fill: var(--hair); }
+.ea-box { fill: var(--paper); stroke: var(--ink); stroke-width: 1.25; }
+.ea-lid { fill: var(--paper-2); stroke: var(--ink); stroke-width: 1.25; }
 .ea-slot { fill: var(--ink); opacity: 0.6; }
-.ea-line { fill: var(--line); }
+.ea-line { fill: var(--ink); opacity: 0.3; }
 .ea-float { animation: ea-float 3.6s ease-in-out infinite; }
 @keyframes ea-float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-5px) rotate(-2deg); } }
-.ea-lens { fill: color-mix(in srgb, var(--gold) 18%, var(--panel)); stroke: var(--ink); stroke-width: 3; }
+.ea-lens { fill: color-mix(in srgb, var(--gold) 18%, var(--paper)); stroke: var(--ink); stroke-width: 3; }
 .ea-handle { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
 .ea-bubble { fill: var(--gold); stroke: var(--gold-deep); stroke-width: 1.5; stroke-linejoin: round; }
 .ea-glyph { font: 700 18px var(--font-display); fill: var(--ink); }

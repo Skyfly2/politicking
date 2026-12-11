@@ -31,30 +31,30 @@ export function GenArt() {
   return (
     <svg className="ga" viewBox="0 0 260 128" aria-hidden>
       {/* SAY bubble */}
-      <rect x="10" y="12" width="92" height="64" rx="12" className="ga-card" />
+      <rect x="10" y="12" width="92" height="64" rx="3" className="ga-card" />
       <path d="M27 74 22 90l17-16z" className="ga-tail-f" />
       <path d="M28 76 22 90l16-14" className="ga-tail" />
       <text x="22" y="26" className="ga-k">“ ”</text>
-      <rect x="22" y="34" width="62" height="5" rx="2.5" className="ga-line ga-read" />
-      <rect x="22" y="46" width="70" height="5" rx="2.5" className="ga-line ga-read d2" />
-      <rect x="22" y="58" width="44" height="5" rx="2.5" className="ga-line ga-read d3" />
+      <rect x="22" y="34" width="62" height="5" rx="0" className="ga-line ga-read" />
+      <rect x="22" y="46" width="70" height="5" rx="0" className="ga-line ga-read d2" />
+      <rect x="22" y="58" width="44" height="5" rx="0" className="ga-line ga-read d3" />
 
       {/* link between the two */}
       <path d="M104 44h52" className="ga-dash" />
 
       {/* DO ballot */}
-      <rect x="158" y="12" width="92" height="76" rx="8" className="ga-card" />
+      <rect x="158" y="12" width="92" height="76" rx="1" className="ga-card" />
       <text x="168" y="24" className="ga-k">VOTE</text>
       {rows.map((y, i) => (
         <g key={y}>
-          <rect x="168" y={y} width="10" height="10" rx="2" className="ga-box" />
-          <rect x="184" y={y + 3} width={[52, 40, 48][i]} height="4" rx="2" className="ga-line" />
+          <rect x="168" y={y} width="10" height="10" rx="0" className="ga-box" />
+          <rect x="184" y={y + 3} width={[52, 40, 48][i]} height="4" rx="0" className="ga-line" />
           <path d={`M170 ${y + 5.2}l2.6 2.6 5-5.6`} className={`ga-check c${i}`} />
         </g>
       ))}
 
       {/* donor box + coins */}
-      <rect x="104" y="104" width="52" height="18" rx="4" className="ga-card" />
+      <rect x="104" y="104" width="52" height="18" rx="1" className="ga-card" />
       <rect x="118" y="103" width="24" height="3" rx="1.5" className="ga-slot" />
       {[0, 1, 2].map((i) => (
         <g key={i} className={`ga-coin k${i}`}>

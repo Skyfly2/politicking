@@ -38,11 +38,6 @@ export function Wordmark() {
   );
 }
 
-export default function Logo({ tag = false }: { tag?: boolean }) {
-  return (
-    <>
-      <Wordmark />
-      {tag && <span className="brand-tag">say · do · pay</span>}
-    </>
-  );
+export default function Logo() {
+  return <Wordmark />;
 }

@@ -4,19 +4,20 @@ import UsMap from "../components/UsMap";
 export default function HomePage() {
   return (
     <div className="page home">
-      <div className="hero">
+      <header className="hero">
         <div>
+          <div className="kicker">Congress, district by district</div>
           <h1>
             Promises, votes, and the <span className="hl-pay">money</span> behind them.
           </h1>
-          <p className="muted">
-            Every member of Congress: their words, checked against their votes and their donors.
-          </p>
         </div>
-        <Link to="/chat" className="btn primary">
-          Find your candidate →
-        </Link>
-      </div>
+        <div className="hero-deck">
+          <p>Every member of Congress: their words, checked against their votes and their donors.</p>
+          <Link to="/chat" className="deck-link">
+            Find your candidate →
+          </Link>
+        </div>
+      </header>
       <UsMap />
     </div>
   );

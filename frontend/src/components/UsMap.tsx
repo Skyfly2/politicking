@@ -106,7 +106,7 @@ function Tip({ hover, dir }: { hover: Hover; dir: Directory }) {
         <div className="tip-sen" key={m.id}>
           <img src={m.photo} alt="" width={30} height={37} />
           <span className="tip-name sm">{m.name}</span>
-          <span className={`pill p-${m.party}`}>{m.party}</span>
+          <span className={`pmark p-${m.party}`}>{m.party}</span>
         </div>
       ))}
     </div>
@@ -268,11 +268,6 @@ export default function UsMap() {
             className="btn sm map-back"
             onClick={() => zoomTo(null)}
             aria-label="Zoom back out to the full map"
-            style={{
-              position: "absolute", top: 10, left: 10, zIndex: 3,
-              background: "var(--panel)", border: "1px solid var(--line)", boxShadow: "var(--shadow)",
-              animation: "fadein .2s ease",
-            }}
           >
             ← All states <span style={{ opacity: 0.6 }}>· {STATE_NAMES[zoomState]}</span>
           </button>
