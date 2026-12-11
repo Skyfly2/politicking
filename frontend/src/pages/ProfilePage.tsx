@@ -144,7 +144,7 @@ const STATUS_LINES = [
   "Searching public statements…",
   "Reading recent posts and press releases…",
   "Scanning campaign ads…",
-  "Pulling FEC filings…",
+  "Following the money…",
   "Tracing PAC and super PAC money…",
   "Cross-referencing votes…",
   "Matching sponsored bills to stated positions…",
@@ -177,7 +177,7 @@ function Generating({ started }: { started: number }) {
         <div className="gen-time">{secs}s</div>
       </div>
       <Bar pct={pct} tone="accent" />
-      <div className="gen-foot">First-time analysis takes 30–120s. Money and votes below load independently.</div>
+      <div className="gen-foot">This takes about a minute. Money and votes are ready below.</div>
     </div>
   );
 }
@@ -238,7 +238,7 @@ function IssueCard({ it }: { it: IssueComparison }) {
   );
 }
 
-function AnalysisView({ a, p, onRegen }: { a: Analysis; p: Profile; onRegen: () => void }) {
+function AnalysisView({ a, onRegen }: { a: Analysis; p: Profile; onRegen: () => void }) {
   return (
     <>
       <Section
@@ -274,9 +274,6 @@ function AnalysisView({ a, p, onRegen }: { a: Analysis; p: Profile; onRegen: () 
             </ul>
           </div>
         )}
-        <div className="muted tiny">
-          Generated {new Date(p.generatedAt).toLocaleDateString()} · {p.model}
-        </div>
       </Section>
       <Section id="issues" title="Issue by issue">
         <div className="issues">
@@ -289,7 +286,7 @@ function AnalysisView({ a, p, onRegen }: { a: Analysis; p: Profile; onRegen: () 
 
 // ---------- money ----------
 function Money({ f, a }: { f: Finance | null; a: Analysis | null }) {
-  if (!f) return <div className="card muted">No FEC filings found for the current cycle.</div>;
+  if (!f) return <div className="card muted">No campaign finance filings found.</div>;
   const t = f.totals;
   const parts = [
     { k: "Small donors (<$200)", v: t.individualUnitemized, c: "c1" },
@@ -306,7 +303,7 @@ function Money({ f, a }: { f: Finance | null; a: Analysis | null }) {
       <div className="kpis">
         <div className="kpi">
           <div className="kpi-v">{fmtMoney(t.receipts)}</div>
-          <div className="kpi-k">Raised ({f.cycle} cycle)</div>
+          <div className="kpi-k">Raised ({f.cycle})</div>
         </div>
         <div className="kpi">
           <div className="kpi-v">{fmtMoney(t.disbursements)}</div>
@@ -424,9 +421,8 @@ function Money({ f, a }: { f: Finance | null; a: Analysis | null }) {
         </div>
       )}
       <div className="muted tiny">
-        Source: FEC, candidate {f.candidateId}.{" "}
         <a href={`https://www.fec.gov/data/candidate/${f.candidateId}/`} target="_blank" rel="noreferrer">
-          View filings ↗
+          View FEC filings ↗
         </a>
       </div>
     </div>
@@ -453,7 +449,7 @@ function Votes({ v }: { v: VotesFile }) {
       <div className="kpis">
         <div className="kpi">
           <div className="kpi-v">{s.total}</div>
-          <div className="kpi-k">Roll calls (119th)</div>
+          <div className="kpi-k">Roll calls</div>
         </div>
         <div className="kpi">
           <div className="kpi-v">
@@ -623,7 +619,7 @@ function MemberProfile({ id }: { id: string }) {
             <div className="card err">
               <EmptyState kind="error" title="The record got cagey on us." compact>
                 <p className="muted">
-                  Analysis unavailable: {gen.state === "error" ? gen.error : profileSt.status === "error" ? profileSt.error : ""}
+                  We couldn’t finish this analysis just now. Give it another try in a moment.
                 </p>
                 <button className="btn primary" onClick={() => (profileSt.status === "error" ? reloadProfile() : run())}>
                   Try again
@@ -650,7 +646,7 @@ function MemberProfile({ id }: { id: string }) {
           </div>
         ) : financeSt.status === "error" && !finance ? (
           <div className="card err">
-            <p className="muted">Couldn't load FEC data: {financeSt.error}</p>
+            <p className="muted">Couldn’t load campaign finance data.</p>
             <button className="btn sm" onClick={reloadFinance}>
               Retry
             </button>
@@ -669,7 +665,7 @@ function MemberProfile({ id }: { id: string }) {
         ) : votesSt.status === "ok" && votesSt.data ? (
           <Votes v={votesSt.data} />
         ) : (
-          <div className="card muted">No roll-call record available{votesSt.status === "error" ? ` (${votesSt.error})` : ""}.</div>
+          <div className="card muted">No voting record available.</div>
         )}
       </Section>
 

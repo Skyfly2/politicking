@@ -10,7 +10,7 @@ export default function HomePage() {
             What they <span className="hl-say">say</span>. What they <span className="hl-do">do</span>. Who <span className="hl-pay">pays</span>.
           </h1>
           <p className="muted">
-            Every member of the 119th Congress — public statements checked against roll-call votes, sponsored bills and FEC money.
+            Every member of Congress: their words, checked against their votes and their donors.
           </p>
         </div>
         <Link to="/chat" className="btn primary">
