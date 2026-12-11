@@ -9,11 +9,18 @@ import { getSponsoredBills } from './bills.mjs';
 import { analyzeMember, chatMatch } from './agent.mjs';
 
 // ------------------------------------------------------------------ core ops
-export function indexEntry(p) {
+// Party alignment 0-100 = share of yea/nay votes cast with the member's party majority (Voteview).
+export function partyAlignmentOf(votes) {
+  const r = votes?.stats?.partyLineRate;
+  return r == null ? null : Math.round(r <= 1 ? r * 100 : r);
+}
+
+export function indexEntry(p, votes) {
   const m = p.member || {};
   return {
     id: p.id, name: m.name, party: m.party, chamber: m.chamber, state: m.state, districtKey: m.districtKey ?? null,
     overallAlignment: p.analysis?.overallAlignment ?? null, donorAlignment: p.analysis?.donorAlignment ?? null,
+    partyAlignment: p.partyAlignment ?? partyAlignmentOf(votes),
     summary: p.analysis?.summary || '', tags: p.analysis?.tags || [],
     issues: (p.analysis?.issues || []).map((i) => ({ issue: i.issue, publicStance: i.publicStance, verdict: i.verdict })),
   };
@@ -41,7 +48,7 @@ export async function generate(id, force = false) {
     getJson(`data/votes/${id}.json`).catch(() => null),
   ]);
   const { analysis, sources } = await analyzeMember({ member, finance, votes, bills });
-  const profile = { id, generatedAt: new Date().toISOString(), model: MODEL, status: 'complete', member, finance, analysis, sources };
+  const profile = { id, generatedAt: new Date().toISOString(), model: MODEL, status: 'complete', member, partyAlignment: partyAlignmentOf(votes), finance, analysis, sources };
   await putJson(key, profile, 60);
   await mergeIndex(profile);
   return { status: 'complete', profile };
@@ -49,8 +56,13 @@ export async function generate(id, force = false) {
 
 export async function reindex() {
   const keys = (await listKeys('data/profiles/')).filter((k) => k.endsWith('.json'));
-  const profiles = (await mapLimit(keys, 50, (k) => getJson(k).catch(() => null))).filter((p) => p?.id);
-  const list = profiles.map(indexEntry).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const profiles = (await mapLimit(keys, 50, async (k) => {
+    const p = await getJson(k).catch(() => null);
+    if (!p?.id) return null;
+    const votes = p.partyAlignment == null ? await getJson(`data/votes/${p.id}.json`).catch(() => null) : null;
+    return indexEntry(p, votes);
+  })).filter(Boolean);
+  const list = profiles.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   await putJson('data/index.json', { generatedAt: new Date().toISOString(), profiles: list }, 60);
   return { ok: true, count: list.length };
 }

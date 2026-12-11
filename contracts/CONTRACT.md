@@ -76,6 +76,7 @@ type Profile = {
   model: string;
   status: "complete";
   member: Member;
+  partyAlignment?: number | null; // 0-100: % of yea/nay votes cast with own party's majority (from votes stats.partyLineRate)
   finance: Finance | null;
   analysis: Analysis;
   sources: Array<{ title: string; url: string }>;
@@ -109,7 +110,7 @@ type IssueComparison = {
 
 type Analysis = {
   summary: string;                        // 2-4 sentences
-  overallAlignment: number;               // 0-100 say-vs-do consistency
+  overallAlignment: number;               // 0-100 "promise-keeping": statements vs votes consistency
   donorAlignment: number;                 // 0-100 how closely votes track major donors' interests
   issues: IssueComparison[];              // 4-8 issues
   topDonorInterests: Array<{ donor: string; industry: string; amount: number | null; position: string; alignedVotes: string }>;
@@ -121,7 +122,7 @@ type Analysis = {
 
 ### `/data/index.json` — compact profile index for chat + list badges (rebuilt by Lambda after each generate, and by `POST /api/reindex`)
 ```ts
-type IndexFile = { generatedAt: string; profiles: Array<{ id: string; name: string; party: string; chamber: string; state: string; districtKey: string | null; overallAlignment: number; donorAlignment: number; summary: string; tags: string[]; issues: Array<{ issue: string; publicStance: string; verdict: string }> }> };
+type IndexFile = { generatedAt: string; profiles: Array<{ id: string; name: string; party: string; chamber: string; state: string; districtKey: string | null; overallAlignment: number; donorAlignment: number; partyAlignment: number | null; summary: string; tags: string[]; issues: Array<{ issue: string; publicStance: string; verdict: string }> }> };
 ```
 
 ## API (Lambda Function URL behind CloudFront `/api/*`; JSON in/out; CORS `*`)

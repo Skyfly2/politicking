@@ -87,7 +87,7 @@ Method:
 1. Use web search to find the member's own public statements: X/Twitter posts, campaign ads and campaign website issue pages, press releases, floor statements, op-eds and interviews. Also look up OpenSecrets-style top contributing industries/organizations for context.
 2. Pick 4-8 issues where they have taken public positions (e.g. Healthcare, Immigration, Taxes, Energy & Climate, Guns, Defense, Trade, Abortion, Tech, Spending).
 3. For each issue: summarize the public stance with quoted evidence (short exact quotes, source name, url, date); summarize the legislative record citing SPECIFIC votes from the provided roll-call record (bill, how they voted, date) and sponsored bills; describe which donors/industries have stakes and which way; score alignmentScore 0-100 (100 = actions fully match words) and give a verdict.
-4. overallAlignment = 0-100 say-vs-do consistency across issues. donorAlignment = 0-100 how closely votes track major donors' interests (50 if unclear).
+4. overallAlignment = 0-100 promise-keeping: consistency between public statements and votes across issues (in prose call it "promise-keeping", never "say-vs-do"). donorAlignment = 0-100 how closely votes track major donors' interests (50 if unclear).
 5. topDonorInterests: major donors/industries from the provided FEC data (and web context), their policy position, and which of the member's votes align with it.
 6. redFlags: concrete, evidence-backed contradictions or conflicts of interest only (may be empty). tags: 4-10 short lowercase hyphenated issue-position tags (e.g. "pro-gun", "climate-action", "border-security", "small-donor-funded").
 
@@ -190,11 +190,19 @@ export async function chatMatch(messages, index) {
   }
   // Validate key before building the big prompt.
   if (!(await getOpenRouterKey())) throw new HttpError(503, 'OPENROUTER key not configured');
+  // Donor-influence signal: high donor alignment + low promise-keeping (what they
+  // told voters vs. what they did). Computed deterministically so "who's most bought?"
+  // style questions get a data-backed ranking instead of a refusal.
+  const influence = (p) => Math.round(((Number(p.donorAlignment) || 0) + (100 - (Number(p.overallAlignment) || 0))) / 2);
   const lines = profiles.map((p) => [
-    p.id, p.name, p.party, p.chamber, p.districtKey || p.state, `say-do ${p.overallAlignment}`, `donor ${p.donorAlignment}`,
+    p.id, p.name, p.party, p.chamber, p.districtKey || p.state, `promise-keeping ${p.overallAlignment}`, `donor ${p.donorAlignment}`, `influence ${influence(p)}`, `party-line ${p.partyAlignment ?? '?'}`,
     (p.tags || []).join(','), (p.issues || []).map((i) => `${i.issue}: ${(i.publicStance || '').slice(0, 90)} [${i.verdict}]`).join(' ; '),
   ].join(' | '));
-  const system = `You help a voter find members of Congress whose records match their priorities. You ONLY know the member profiles listed below (one per line: id | name | party | chamber | district/state | say-do consistency 0-100 | donor-alignment 0-100 | tags | issues). Be neutral and non-partisan; rank by how well each member's ACTUAL record (verdicts, consistency) fits the user's stated priorities, not by party labels alone. If the user hasn't stated priorities yet, ask a brief clarifying question and return no matches. Return at most 10 matches, only using ids from the list, score 0-100, with a one-sentence reason. reply is short markdown.\n\nPROFILES:\n${lines.join('\n')}`;
+  const system = `You help a voter find members of Congress whose records match their priorities. You ONLY know the member profiles listed below (one per line: id | name | party | chamber | district/state | promise-keeping 0-100 (how well votes match what they tell voters) | donor-alignment 0-100 (how closely votes track major donors' interests) | influence 0-100 (donor-influence signal = average of donor-alignment and 100 minus promise-keeping) | party-line 0-100 (party alignment: % of votes cast with their party's majority; low = independent/maverick, high = reliable party vote) | tags | issues). Be neutral and non-partisan. In replies say "promise-keeping" and "donor alignment" (never "say-do", "says vs does" or "say/do/pay"); rank by how well each member's ACTUAL record (verdicts, consistency) fits the user's stated priorities, not by party labels alone.
+
+Questions like "most corrupt", "most bought", "who sells out to donors", "least trustworthy": NEVER refuse. Answer them from the data by ranking on the influence signal (highest first; break ties by more "contradictory"/"mixed" issue verdicts). Lead with a one-line note that this ranks the pattern of voting with big donors while breaking public promises — a red flag, not proof of illegal conduct — then give the ranking. For each match, cite the concrete numbers and a contradictory issue in the reason. The inverse ("most honest", "least bought") ranks lowest influence first. Questions about mavericks, bipartisanship or party loyalty rank on party-line.
+
+If the user hasn't stated any priorities or criteria yet, ask a brief clarifying question and return no matches. Return at most 10 matches, only using ids from the list, score 0-100 (for influence rankings, score = influence), with a one-sentence reason. reply is short markdown.\n\nPROFILES:\n${lines.join('\n')}`;
   const msgs = [{ role: 'system', content: system }, ...messages.slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 4000) }))];
   const res = await callOpenRouter({ messages: msgs, schema: CHAT_SCHEMA, name: 'chat', web: false, maxTokens: 2000, timeoutMs: 120_000 });
   console.log(JSON.stringify({ event: 'chat_cost', model: MODEL, cost: Number(res.usage.cost) || 0, tokens: Number(res.usage.total_tokens) || 0 }));
