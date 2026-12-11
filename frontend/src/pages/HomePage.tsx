@@ -1,5 +1,5 @@
-import { Link } from "react-router-dom";
 import UsMap from "../components/UsMap";
+import Leaderboard from "../components/Leaderboard";
 
 export default function HomePage() {
   return (
@@ -13,12 +13,10 @@ export default function HomePage() {
         </div>
         <div className="hero-deck">
           <p>Every member of Congress: their words, checked against their votes and their donors.</p>
-          <Link to="/chat" className="deck-link">
-            Find your candidate →
-          </Link>
         </div>
       </header>
       <UsMap />
+      <Leaderboard />
     </div>
   );
 }

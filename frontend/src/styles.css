@@ -574,3 +574,19 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .portrait-default .pd-band { fill: var(--text); }
 .portrait-default .pd-ini { fill: var(--bg); font: 700 44px var(--font-display); letter-spacing: 0.06em; }
 .cd-rank-photo { flex: none; width: 40px; height: 49px; object-fit: cover; }
+
+/* Supabase-backed leaderboards (home) */
+.lb-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; margin: 28px 0 8px; }
+.lb-title { margin: 0; font-size: 18px; line-height: 1.15; }
+.lb-note { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+.lb-list { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--text); }
+.lb-list li { border-bottom: 1px solid var(--line); min-height: 44px; }
+.lb-list a { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; padding: 9px 2px; color: var(--text); text-decoration: none; }
+.lb-list a:hover { background: var(--panel-2); }
+.lb-rank { font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.lb-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-party { font-weight: 800; font-size: 12px; margin-left: 4px; }
+.lb-party.p-D { color: var(--D); } .lb-party.p-R { color: var(--R); } .lb-party.p-I { color: var(--I); }
+.lb-where { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+.lb-val { font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+.lb-skel { background: var(--panel-2); opacity: .5; }
