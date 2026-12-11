@@ -38,7 +38,7 @@ export function Wordmark() {
   );
 }
 
-export default function Logo({ tag = true }: { tag?: boolean }) {
+export default function Logo({ tag = false }: { tag?: boolean }) {
   return (
     <>
       <Wordmark />

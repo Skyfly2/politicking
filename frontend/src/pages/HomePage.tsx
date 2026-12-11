@@ -7,7 +7,7 @@ export default function HomePage() {
       <div className="hero">
         <div>
           <h1>
-            What they <span className="hl-say">say</span>. What they <span className="hl-do">do</span>. Who <span className="hl-pay">pays</span>.
+            Promises, votes, and the <span className="hl-pay">money</span> behind them.
           </h1>
           <p className="muted">
             Every member of Congress: their words, checked against their votes and their donors.

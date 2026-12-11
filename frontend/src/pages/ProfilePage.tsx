@@ -27,9 +27,12 @@ function usePromise<T>(fn: () => Promise<T>, deps: unknown[]): [St<T>, () => voi
 }
 
 // ---------- small visual primitives ----------
-function Score({ label, value, hint }: { label: string; value: number | null; hint: string }) {
+function partyPct(r: number | null | undefined): number | null {
+  return r == null ? null : Math.round(r <= 1 ? r * 100 : r);
+}
+function Score({ label, value, hint, neutral }: { label: string; value: number | null | undefined; hint: string; neutral?: boolean }) {
   const v = value == null ? null : Math.max(0, Math.min(100, Math.round(value)));
-  const tone = v == null ? "na" : v >= 70 ? "good" : v >= 40 ? "mid" : "bad";
+  const tone = v == null ? "na" : neutral ? "neutral" : v >= 70 ? "good" : v >= 40 ? "mid" : "bad";
   const R = 34, C = 2 * Math.PI * R;
   return (
     <div className={`score tone-${tone}`}>
@@ -149,7 +152,7 @@ const STATUS_LINES = [
   "Cross-referencing votes…",
   "Matching sponsored bills to stated positions…",
   "Weighing donor interests…",
-  "Scoring says-vs-does alignment…",
+  "Scoring promise-keeping…",
   "Writing it up…",
 ];
 function Generating({ started }: { started: number }) {
@@ -195,7 +198,7 @@ function IssueCard({ it }: { it: IssueComparison }) {
       </div>
       <div className="issue-cols">
         <div className="issue-col">
-          <div className="col-k">What they say</div>
+          <div className="col-k">Public stance</div>
           <p>{it.publicStance}</p>
           {it.publicEvidence?.length > 0 && (
             <ul className="evid">
@@ -212,7 +215,7 @@ function IssueCard({ it }: { it: IssueComparison }) {
           )}
         </div>
         <div className="issue-col do">
-          <div className="col-k">What they do</div>
+          <div className="col-k">Voting record</div>
           <p>{it.legislativeRecord}</p>
           {it.recordEvidence?.length > 0 && (
             <ul className="evid rec">
@@ -238,12 +241,12 @@ function IssueCard({ it }: { it: IssueComparison }) {
   );
 }
 
-function AnalysisView({ a, onRegen }: { a: Analysis; p: Profile; onRegen: () => void }) {
+function AnalysisView({ a, party, onRegen }: { a: Analysis; party: number | null; onRegen: () => void }) {
   return (
     <>
       <Section
         id="overview"
-        title="Says vs. does"
+        title="Overview"
         aside={
           <button className="btn ghost sm" onClick={onRegen} title="Re-run the analysis">
             Refresh analysis
@@ -251,8 +254,9 @@ function AnalysisView({ a, onRegen }: { a: Analysis; p: Profile; onRegen: () => 
         }
       >
         <div className="scores">
-          <Score label="Says vs. does" value={a.overallAlignment} hint="How consistent public statements are with votes & bills" />
+          <Score label="Promise-keeping" value={a.overallAlignment} hint="How consistent public statements are with votes & bills" />
           <Score label="Donor alignment" value={a.donorAlignment} hint="How closely votes track major donors' interests" />
+          <Score label="Party alignment" value={party} neutral hint="Share of votes cast with their party's majority" />
         </div>
         <p className="summary">{a.summary}</p>
         {a.tags?.length > 0 && (
@@ -610,9 +614,13 @@ function MemberProfile({ id }: { id: string }) {
       </nav>
 
       {profile ? (
-        <AnalysisView a={profile.analysis} p={profile} onRegen={() => run(true)} />
+        <AnalysisView
+          a={profile.analysis}
+          party={partyPct(votesSt.status === "ok" ? votesSt.data?.stats.partyLineRate : null) ?? profile.partyAlignment ?? null}
+          onRegen={() => run(true)}
+        />
       ) : (
-        <Section id="overview" title="Says vs. does">
+        <Section id="overview" title="Overview">
           {gen.state === "running" ? (
             <Generating started={gen.started} />
           ) : gen.state === "error" || profileSt.status === "error" ? (
@@ -629,8 +637,9 @@ function MemberProfile({ id }: { id: string }) {
           ) : (
             <div className="card">
               <div className="scores">
-                <Skel h={80} w="45%" />
-                <Skel h={80} w="45%" />
+                <Skel h={80} w="30%" />
+                <Skel h={80} w="30%" />
+                <Skel h={80} w="30%" />
               </div>
               <Skel h={14} n={3} />
             </div>

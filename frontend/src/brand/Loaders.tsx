@@ -34,7 +34,7 @@ export function GenArt() {
       <rect x="10" y="12" width="92" height="64" rx="12" className="ga-card" />
       <path d="M27 74 22 90l17-16z" className="ga-tail-f" />
       <path d="M28 76 22 90l16-14" className="ga-tail" />
-      <text x="22" y="26" className="ga-k">SAY</text>
+      <text x="22" y="26" className="ga-k">“ ”</text>
       <rect x="22" y="34" width="62" height="5" rx="2.5" className="ga-line ga-read" />
       <rect x="22" y="46" width="70" height="5" rx="2.5" className="ga-line ga-read d2" />
       <rect x="22" y="58" width="44" height="5" rx="2.5" className="ga-line ga-read d3" />
@@ -44,7 +44,7 @@ export function GenArt() {
 
       {/* DO ballot */}
       <rect x="158" y="12" width="92" height="76" rx="8" className="ga-card" />
-      <text x="168" y="24" className="ga-k">DO</text>
+      <text x="168" y="24" className="ga-k">VOTE</text>
       {rows.map((y, i) => (
         <g key={y}>
           <rect x="168" y={y} width="10" height="10" rx="2" className="ga-box" />

@@ -90,6 +90,7 @@ export type Profile = {
   model: string;
   status: "complete";
   member: Member;
+  partyAlignment?: number | null; // 0-100, % of votes with party majority
   finance: Finance | null;
   analysis: Analysis;
   sources: Array<{ title: string; url: string }>;
