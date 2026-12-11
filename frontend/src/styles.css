@@ -261,7 +261,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .f-D { fill: var(--D); background: var(--D); }
 .f-R { fill: var(--R); background: var(--R); }
 .f-I { fill: var(--I); background: var(--I); }
-.f-S { fill: var(--S); background: repeating-linear-gradient(45deg, var(--D) 0 3px, var(--R) 3px 6px); }
+.f-S { fill: var(--S); background: var(--S); }
 .f-V { fill: var(--V); background: var(--V); }
 .state-mesh { fill: none; stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; stroke-linejoin: round; }
 .usmap.zoomed .state-mesh { stroke-width: 1.5; }
