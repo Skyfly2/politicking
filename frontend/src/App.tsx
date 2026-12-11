@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import HomePage from "./pages/HomePage";
 import ProfilePage from "./pages/ProfilePage";
@@ -28,11 +28,6 @@ export default function App() {
         <Link to="/" className="brand" aria-label="Politicking — home">
           <Logo />
         </Link>
-        <nav className="topnav">
-          <NavLink to="/" end>
-            Map
-          </NavLink>
-        </nav>
       </header>
       <Sidebar />
       <div className="scrim" onClick={() => setNavOpen(false)} />

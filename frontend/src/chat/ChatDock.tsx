@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { usePageContext } from "./context";
 import { getDock, send, setMode, stop, useDock } from "./store";
 import "./chat.css";
+import "./hints.css";
+import RotatingHint from "./RotatingHint";
 
 // The bar renders instantly; the panel (steps, markdown, ranked lists) loads on first use.
 const loadPanel = () => import("./ChatPanel");
@@ -21,6 +23,7 @@ export default function ChatDock() {
   const { mode, turns, busy } = useDock();
   const ctx = usePageContext();
   const [text, setText] = useState("");
+  const hintRef = useRef(ctx.hints[0] ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const prevMode = useRef(mode);
@@ -93,7 +96,7 @@ export default function ChatDock() {
         className="cd-bar"
         onSubmit={(e) => {
           e.preventDefault();
-          submit(text);
+          submit(text.trim() ? text : open || turns.length ? text : hintRef.current);
         }}
       >
         {!open && turns.length > 0 && (
@@ -105,12 +108,14 @@ export default function ChatDock() {
         <label className="sr-only" htmlFor="cd-input">
           Ask Politicking
         </label>
+        {!text && <RotatingHint hints={ctx.hints} onChange={(h) => (hintRef.current = h)} />}
         <input
           id="cd-input"
           ref={inputRef}
           className="cd-input"
           value={text}
-          placeholder={ctx.placeholder}
+          placeholder=""
+          aria-describedby="cd-hint"
           autoComplete="off"
           enterKeyHint="send"
           onChange={(e) => setText(e.target.value)}
@@ -122,7 +127,7 @@ export default function ChatDock() {
             <span className="cd-stop-sq" aria-hidden />
           </button>
         ) : (
-          <button type="submit" className="cd-send" aria-label="Ask" disabled={!text.trim() && (open || !turns.length)}>
+          <button type="submit" className="cd-send" aria-label="Ask" disabled={!text.trim() && open}>
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
               <path d="M4 10h11M11 5.5 15.5 10 11 14.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
             </svg>

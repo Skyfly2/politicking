@@ -1,0 +1,8 @@
+/* Rotating placeholder in the chat bar. Sits over the (empty) input and ignores pointer events. */
+.cd-bar { position: relative; }
+.cd-hint { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; overflow: hidden; padding-left: var(--cd-hint-pad, 18px); padding-right: 56px; }
+.cd-resume ~ .cd-hint { padding-left: var(--cd-hint-pad-resume, 64px); }
+.cd-hint-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--on-navy-2, var(--muted)); font: inherit; animation: cd-hint-in .45s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes cd-hint-in { from { opacity: 0; transform: translateY(70%); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cd-hint-t { animation: cd-fade .2s both; } }
+@keyframes cd-fade { from { opacity: 0; } to { opacity: 1; } }

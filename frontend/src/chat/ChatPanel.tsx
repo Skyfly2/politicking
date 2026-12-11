@@ -130,7 +130,7 @@ function Answer({ t, isLast, busy, onAsk, onRetry }: { t: Turn; isLast: boolean;
       )}
       {t.error ? (
         <div className="cd-err" role="alert">
-          <div className="cd-k">{t.error === "Stopped." ? "Stopped" : "Dispatch held"}</div>
+          <div className="cd-k">{t.error === "Stopped." ? "Stopped" : "Something went wrong"}</div>
           <p>{t.error}</p>
           {isLast && (
             <button type="button" className="cd-retry" onClick={onRetry} disabled={busy}>
