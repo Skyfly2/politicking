@@ -1,4 +1,6 @@
 import { Fragment, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { prefetchIntent } from "../api";
 
 // Tiny, safe markdown: headings, paragraphs, lists, **bold**, *italic*, `code`, [links](url). No innerHTML.
 function inline(text: string, keyBase: string): ReactNode[] {
@@ -13,12 +15,29 @@ function inline(text: string, keyBase: string): ReactNode[] {
     if (m[2]) out.push(<strong key={k}>{m[2]}</strong>);
     else if (m[3]) out.push(<em key={k}>{m[3]}</em>);
     else if (m[4]) out.push(<code key={k}>{m[4]}</code>);
-    else if (m[5])
-      out.push(
-        <a key={k} href={m[6]} target={m[6].startsWith("/") ? undefined : "_blank"} rel="noreferrer">
-          {m[5]}
-        </a>,
-      );
+    else if (m[5]) {
+      const href = m[6];
+      if (href.startsWith("/")) {
+        // In-app: client-side navigation (keeps the chat dock and caches alive); warm member profiles on hover.
+        const mem = /^\/member\/([A-Za-z0-9]+)/.exec(href)?.[1];
+        out.push(
+          <Link
+            key={k}
+            to={href}
+            className="md-in"
+            onPointerEnter={mem ? () => prefetchIntent(mem) : undefined}
+            onPointerLeave={mem ? () => prefetchIntent(null) : undefined}
+          >
+            {inline(m[5], k)}
+          </Link>,
+        );
+      } else
+        out.push(
+          <a key={k} href={href} target="_blank" rel="noreferrer">
+            {m[5]}
+          </a>,
+        );
+    }
     last = re.lastIndex;
   }
   if (last < text.length) out.push(text.slice(last));

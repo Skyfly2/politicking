@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import HomePage from "./pages/HomePage";
@@ -7,8 +7,7 @@ import { loadDirectory, loadGeo } from "./store";
 import Logo from "./brand/Logo";
 import { PageSpinner } from "./brand/Loaders";
 import EmptyState from "./brand/EmptyState";
-
-const ChatPage = lazy(() => import("./pages/ChatPage"));
+import ChatDock, { ChatRoute } from "./chat/ChatDock";
 
 // Kick off the shared loads immediately (before first render completes).
 loadDirectory().catch(() => {});
@@ -36,9 +35,6 @@ export default function App() {
           <NavLink to="/" end>
             Map
           </NavLink>
-          <NavLink to="/chat" className="cta">
-            Find your candidate
-          </NavLink>
         </nav>
       </header>
       <Sidebar />
@@ -48,11 +44,12 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/member/:id" element={<ProfilePage />} />
-            <Route path="/chat" element={<ChatPage />} />
+            <Route path="/chat" element={<ChatRoute />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </main>
+      <ChatDock />
     </div>
   );
 }
