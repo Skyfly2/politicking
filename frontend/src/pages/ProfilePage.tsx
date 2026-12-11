@@ -4,6 +4,7 @@ import { generateProfile, getFinance, getProfile, getVotes } from "../api";
 import { STATE_NAMES, DELEGATE_STATES, fmtMoney, partyName, useDirectory } from "../store";
 import { GenArt } from "../brand/Loaders";
 import EmptyState from "../brand/EmptyState";
+import Portrait from "../brand/Portrait";
 import type { Analysis, Finance, IssueComparison, Member, Profile, Verdict, VotesFile } from "../types";
 
 // ---------- async helper bound to a member id ----------
@@ -104,7 +105,7 @@ function Header({ m }: { m: Member }) {
         : `U.S. Representative · ${STATE_NAMES[m.state] ?? m.state} ${m.district === 0 ? "At-large" : `District ${m.district}`}`;
   return (
     <header className={`phead party-${m.party}`}>
-      <img className="phead-photo" src={m.photo} alt={m.name} width={112} height={137} />
+      <Portrait className="phead-photo" member={m} width={124} height={152} />
       <div className="phead-main">
         <div className="phead-kicker">
           <span className={`pmark p-${m.party}`}>{partyName(m.party)}</span>

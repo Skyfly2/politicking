@@ -1,4 +1,5 @@
 import { getJSON, HttpError } from "./store";
+import { markPhotoFailed } from "./brand/Portrait";
 import type { ChatMessage, ChatResponse, Finance, GenerateResponse, Profile, VotesFile } from "./types";
 
 // Every member fetch is cached in a module-level Map so revisits never hit the network.
@@ -37,7 +38,9 @@ export function prefetchMember(id: string, withFinance = true) {
   if (withFinance) getFinance(id).catch(() => {});
   // warm the photo too
   const img = new Image();
-  img.src = `https://unitedstates.github.io/images/congress/225x275/${id}.jpg`;
+  const src = `https://unitedstates.github.io/images/congress/225x275/${id}.jpg`;
+  img.onerror = () => markPhotoFailed(src);
+  img.src = src;
 }
 
 /** Hover-intent prefetch: only fire if the pointer rests ~120ms on the same member. */

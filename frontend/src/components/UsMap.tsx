@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { geoIdentity, geoPath } from "d3-geo";
 import { prefetchIntent } from "../api";
 import { STATE_NAMES, districtLabel, openStateInSidebar, useDirectory, useGeo, type Directory, type Geo } from "../store";
+import Portrait from "../brand/Portrait";
 import type { Member } from "../types";
 
 const W = 975;
@@ -89,7 +90,7 @@ function Tip({ hover, dir }: { hover: Hover; dir: Directory }) {
     const title = `${STATE_NAMES[st] ?? st} ${num === "00" ? "At-large" : `District ${Number(num)}`}`;
     return (
       <div className="tip-inner">
-        {m && <img src={m.photo} alt="" width={44} height={54} />}
+        {m && <Portrait member={m} alt="" width={44} height={54} />}
         <div>
           <div className="tip-k">{m ? districtLabel(m) : hover.key} · {title}</div>
           <div className="tip-name">{m ? m.name : "Vacant"}</div>
@@ -104,7 +105,7 @@ function Tip({ hover, dir }: { hover: Hover; dir: Directory }) {
       <div className="tip-k">{STATE_NAMES[hover.state] ?? hover.state} · Senate</div>
       {sens.map((m) => (
         <div className="tip-sen" key={m.id}>
-          <img src={m.photo} alt="" width={30} height={37} />
+          <Portrait member={m} alt="" width={30} height={37} />
           <span className="tip-name sm">{m.name}</span>
           <span className={`pmark p-${m.party}`}>{m.party}</span>
         </div>

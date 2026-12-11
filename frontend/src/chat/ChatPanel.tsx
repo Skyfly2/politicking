@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Markdown from "../components/Markdown";
 import { prefetchIntent } from "../api";
+import Portrait from "../brand/Portrait";
 import { districtLabel, useDirectory } from "../store";
 import type { DockContext } from "./context";
 import type { ChatFinal, ChatLink, ChatMatch } from "./stream";
@@ -268,6 +269,7 @@ function Ranked({ matches }: { matches: ChatMatch[] }) {
           <li key={m.id}>
             <Link to={`/member/${m.id}`} className="cd-rank-row" {...memberHover(`/member/${m.id}`)}>
               <span className="cd-rank-n">{i + 1}</span>
+              <Portrait className="cd-rank-photo" member={mem ?? { id: m.id, name: m.name }} alt="" width={40} height={49} />
               <span className="cd-rank-main">
                 <span className="cd-rank-name">{mem?.name ?? m.name}</span>
                 {mem && (

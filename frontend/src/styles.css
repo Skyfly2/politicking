@@ -565,3 +565,11 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .match-top { display: flex; justify-content: space-between; gap: 12px; }
 .match-top .match-score { display: block; font-size: 38px; }
 .match-body > .muted.tiny { font-size: 15px; margin-top: 4px; color: var(--ink-2); }
+
+/* default portrait (missing photo): neutral; colours come from theme tokens */
+.portrait-default { display: block; flex: none; }
+.portrait-default .pd-bg { fill: var(--panel-2); }
+.portrait-default .pd-fig { fill: var(--muted); opacity: 0.55; }
+.portrait-default .pd-band { fill: var(--text); }
+.portrait-default .pd-ini { fill: var(--bg); font: 700 44px var(--font-display); letter-spacing: 0.06em; }
+.cd-rank-photo { flex: none; width: 40px; height: 49px; object-fit: cover; }
