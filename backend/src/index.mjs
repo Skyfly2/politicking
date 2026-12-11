@@ -8,6 +8,7 @@ import { getFinance } from './finance.mjs';
 import { getSponsoredBills } from './bills.mjs';
 import { analyzeMember } from './agent.mjs';
 import { runChat, userSafeError } from './chat.mjs';
+import { generateConnections } from './connections.mjs';
 
 // ------------------------------------------------------------------ core ops
 // Party alignment 0-100 = share of yea/nay votes cast with the member's party majority (Voteview).
@@ -91,11 +92,12 @@ async function route(method, path, body) {
       throw new HttpError(e instanceof HttpError && e.status === 400 ? 400 : 503, userSafeError(e));
     }
   }
+  if (method === 'POST' && path === '/connections') return generateConnections(String(body?.id || '').toUpperCase(), !!body?.force);
   if (method === 'POST' && path === '/reindex') return reindex();
   throw new HttpError(404, 'not found');
 }
 
-const LONG = new Set(['/generate', '/chat']);
+const LONG = new Set(['/generate', '/chat', '/connections']);
 const errBody = (e) => ({ status: 'error', error: e instanceof HttpError || e.status ? e.message : `internal error: ${e.message}` });
 
 function parseBody(event) {
@@ -119,6 +121,15 @@ async function handle(event, stream) {
     let out;
     try { const r = await generate(event.id, !!event.force); out = { status: 'complete', id: event.id }; void r; }
     catch (e) { console.error('task generate failed', event.id, e.message); out = { status: 'error', id: event.id, error: e.message }; }
+    stream.write(JSON.stringify(out)); stream.end();
+    return;
+  }
+  // Direct invoke (swarm): { task:"connections", id, force }
+  if (event?.task === 'connections') {
+    event.id = String(event.id || '').toUpperCase();
+    let out;
+    try { await generateConnections(event.id, !!event.force); out = { status: 'complete', id: event.id }; }
+    catch (e) { console.error('task connections failed', event.id, e.message); out = { status: 'error', id: event.id, error: e.message }; }
     stream.write(JSON.stringify(out)); stream.end();
     return;
   }
