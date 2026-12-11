@@ -14,7 +14,8 @@ Browser ──► CloudFront (https://<dist>.cloudfront.net)
 - Frontend uses RELATIVE URLs only (`/data/...`, `/api/...`). In `vite dev`, proxy `/data` and `/api` to `VITE_PROXY_TARGET` (the CloudFront URL).
 - Keys may be missing at first: datagov key falls back to `DEMO_KEY` (heavily rate-limited — cache + backoff on 429). If the OpenRouter key is missing, `/api/generate` and `/api/chat` return HTTP 503 `{ status:"error", error:"OPENROUTER key not configured" }`.
 - Secrets: **AWS Secrets Manager** secrets `politicking/openrouter_api_key` and `politicking/datagov_api_key` (plain SecretString; api.data.gov key works for FEC + Congress.gov). Lambda IAM may only `secretsmanager:GetSecretValue` on exactly those two ARNs. Lambda fetches them at cold start and caches in memory — never in env vars, never logged, never returned in responses. Setting them: `infra/set-keys.sh` reads from a file or stdin (`--secret-string file://...`), never as a CLI argument (shows in `ps`/shell history). Keys never reach the browser — all third-party calls go through the Lambda.
-- LLM: OpenRouter, model `openai/gpt-6-luna`, web search via `plugins: [{ "id": "web", "max_results": 8 }]`. No memory, stateless.
+- LLM: OpenRouter, model `openai/gpt-6-luna`, web search via `plugins: [{ "id": "web", "max_results": 5 }]` (web results are the main cost driver; key has a $50 credit cap). Request `usage: { include: true }` and log `usage.cost` per call. No memory, stateless.
+- Keys are sent in headers (`X-Api-Key` for FEC/Congress.gov, `Authorization: Bearer` for OpenRouter), never in URLs (URLs end up in logs).
 
 ## IDs
 - Member id = **bioguide id** (e.g. `C000127`). State = 2-letter USPS code. District = integer, `0` for at-large. Senators have `district: null`.
@@ -64,6 +65,8 @@ type VotesFile = {
   }>; // newest first, max 400
 };
 ```
+
+### `/data/finance/{bioguide}.json` — `Finance` (see below), PRECOMPUTED by data-pipeline from FEC **bulk files** (no rate limit) + a few batched multi-candidate API calls. Lambda `/api/finance/{id}` and generate read this first and only hit the live FEC API on a miss (then write it back here). Rate-limit budget: FEC key = 60 req/window → never per-member fan-out against the live API in bulk jobs.
 
 ### `/data/profiles/{bioguide}.json` — generated profile (written by Lambda; FE fetches directly, falls back to `/api/generate`)
 ```ts
