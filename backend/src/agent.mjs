@@ -1,5 +1,6 @@
 // OpenRouter calls: profile analysis (with web plugin) and chat matching (no web).
 import { MODEL, getOpenRouterKey, HttpError } from './lib.mjs';
+import { billUrl } from './bills.mjs';
 
 const URL_ = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -49,6 +50,8 @@ async function callOpenRouter({ messages, schema, name, web, maxTokens = 6000, t
   if (!key) throw new HttpError(503, 'OPENROUTER key not configured');
   const base = {
     model: MODEL, messages, max_tokens: maxTokens, temperature: 0.2, usage: { include: true },
+    // Reasoning would consume the max_tokens budget (empty content); route only to providers honoring response_format.
+    reasoning: { enabled: false }, provider: { require_parameters: true },
     ...(web ? { plugins: [{ id: 'web', max_results: 5 }] } : {}),
   };
   const send = async (body) => {
@@ -73,6 +76,7 @@ async function callOpenRouter({ messages, schema, name, web, maxTokens = 6000, t
   if (res.status === 402) throw new HttpError(503, 'OpenRouter credits exhausted');
   if (res.status >= 400 || !res.j || res.j.error) throw new Error(`OpenRouter error ${res.status}: ${(res.j?.error?.message || res.text).slice(0, 300)}`);
   const choice = res.j.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== 'stop') console.warn(JSON.stringify({ event: 'llm_finish', finish: choice.finish_reason, provider: res.j.provider, usage: res.j.usage }));
   return { content: choice?.message?.content, annotations: choice?.message?.annotations || [], usage: res.j.usage || {} };
 }
 
@@ -87,7 +91,7 @@ Method:
 5. topDonorInterests: major donors/industries from the provided FEC data (and web context), their policy position, and which of the member's votes align with it.
 6. redFlags: concrete, evidence-backed contradictions or conflicts of interest only (may be empty). tags: 4-10 short lowercase hyphenated issue-position tags (e.g. "pro-gun", "climate-action", "border-security", "small-donor-funded").
 
-Rules: be neutral and evidence-based; apply identical standards regardless of party. Never invent quotes, votes or URLs - only cite votes present in the provided record. When evidence is thin, use verdict "insufficient-data" and say so rather than guessing. Use plain numbers for scores. Output ONLY the JSON object.`;
+Rules: be neutral and evidence-based; apply identical standards regardless of party. Never invent quotes, votes or URLs - only cite votes present in the provided record; recordEvidence.url must be null (we fill it). publicEvidence.url must be a real page you found via search, else null. When evidence is thin, use verdict "insufficient-data" and say so rather than guessing. Use plain numbers for scores. Output ONLY the JSON object.`;
 
 function substantiveVotes(votes = [], limit = 120) {
   const score = (v) => {
@@ -130,19 +134,22 @@ export async function analyzeMember({ member, finance, votes, bills }) {
   ].join('\n');
   const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: ctx }];
 
-  let res, parsed;
+  let res, parsed, cost = 0, tokens = 0;
+  const logCost = (ok) => console.log(JSON.stringify({ event: 'generate_cost', id: m.id, model: MODEL, cost, tokens, ok }));
   res = await callOpenRouter({ messages, schema: ANALYSIS_SCHEMA, name: 'analysis', web: true });
-  let cost = Number(res.usage.cost) || 0, tokens = Number(res.usage.total_tokens) || 0;
+  cost += Number(res.usage.cost) || 0; tokens += Number(res.usage.total_tokens) || 0;
   try { parsed = parseJsonLoose(res.content); }
   catch (e) {
     console.warn('analysis parse failed, retrying once', e.message);
     const prevAnn = res.annotations;
-    res = await callOpenRouter({ messages, schema: ANALYSIS_SCHEMA, name: 'analysis', web: false });
-    cost += Number(res.usage.cost) || 0; tokens += Number(res.usage.total_tokens) || 0;
-    res.annotations = [...prevAnn, ...res.annotations];
-    parsed = parseJsonLoose(res.content);
+    try {
+      res = await callOpenRouter({ messages, schema: ANALYSIS_SCHEMA, name: 'analysis', web: false });
+      cost += Number(res.usage.cost) || 0; tokens += Number(res.usage.total_tokens) || 0;
+      res.annotations = [...prevAnn, ...res.annotations];
+      parsed = parseJsonLoose(res.content);
+    } catch (e2) { logCost(false); throw e2; }
   }
-  console.log(JSON.stringify({ event: 'generate_cost', id: m.id, model: MODEL, cost, tokens }));
+  logCost(true);
 
   const a = parsed;
   const analysis = {
@@ -153,7 +160,7 @@ export async function analyzeMember({ member, finance, votes, bills }) {
       issue: String(i.issue || ''), publicStance: String(i.publicStance || ''),
       publicEvidence: (i.publicEvidence || []).map((p) => ({ quote: String(p.quote || ''), source: String(p.source || ''), url: p.url || null, date: p.date || null })),
       legislativeRecord: String(i.legislativeRecord || ''),
-      recordEvidence: (i.recordEvidence || []).map((r) => ({ bill: String(r.bill || ''), action: String(r.action || ''), date: r.date || null, url: r.url || null })),
+      recordEvidence: (i.recordEvidence || []).map((r) => ({ bill: String(r.bill || ''), action: String(r.action || ''), date: r.date || null, url: billUrl(r.bill) })), // never trust model-made record URLs
       donorInfluence: String(i.donorInfluence || ''),
       alignmentScore: clamp(i.alignmentScore),
       verdict: ['consistent', 'mixed', 'contradictory', 'insufficient-data'].includes(i.verdict) ? i.verdict : 'insufficient-data',
@@ -172,7 +179,7 @@ export async function analyzeMember({ member, finance, votes, bills }) {
     seen.set(url, { title: String(t).slice(0, 200), url });
   };
   for (const an of res.annotations) if (an.type === 'url_citation') add(an.url_citation?.url, an.url_citation?.title);
-  for (const i of analysis.issues) { for (const p of i.publicEvidence) add(p.url, p.source); for (const r of i.recordEvidence) add(r.url, r.bill); }
+  for (const i of analysis.issues) for (const p of i.publicEvidence) add(p.url, p.source);
   return { analysis, sources: [...seen.values()].slice(0, 50) };
 }
 

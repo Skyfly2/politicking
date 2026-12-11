@@ -8,6 +8,12 @@ const TYPE_SLUG = {
 };
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 
+/** "HR 1234" -> congress.gov URL (119th by default). */
+export function billUrl(bill, congress = 119) {
+  const m = String(bill || '').toUpperCase().replace(/\./g, '').match(/^(HCONRES|SCONRES|HJRES|SJRES|HRES|SRES|HR|S)\s*(\d+)$/);
+  return m ? `https://www.congress.gov/bill/${ordinal(congress)}-congress/${TYPE_SLUG[m[1]]}/${m[2]}` : null;
+}
+
 export async function getSponsoredBills(bioguide) {
   try {
     const key = await getDataGovKey();

@@ -89,7 +89,8 @@ export async function computeFinanceLive(fecIds, apiKey) {
   const pacs = new Map();
   for (const r of pacR?.results || []) {
     const name = (r.contributor_name || '').trim();
-    if (!name) continue;
+    if (!name || /ACTBLUE|WINRED|VICTORY|JOINT FUNDRAIS/i.test(name)) continue; // conduits / JFC transfers
+    if (r.entity_type && !['PAC', 'COM', 'PTY', 'CCM'].includes(r.entity_type)) continue; // skip vendor refunds etc.
     pacs.set(name, (pacs.get(name) || 0) + n(r.contribution_receipt_amount));
   }
   const pacList = [...pacs].map(([name, total]) => ({ name, total: Math.round(total), type: 'pac' }));
