@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { generateProfile, getFinance, getProfile, getVotes } from "../api";
 import { STATE_NAMES, DELEGATE_STATES, fmtMoney, partyName, useDirectory } from "../store";
 import { GenArt } from "../brand/Loaders";
@@ -539,7 +539,26 @@ export default function ProfilePage() {
   return <MemberProfile key={id} id={id} />;
 }
 
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "issues", label: "Issues" },
+  { id: "money", label: "Money" },
+  { id: "votes", label: "Votes" },
+  { id: "bills", label: "Bills & sources" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
 function MemberProfile({ id }: { id: string }) {
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get("tab");
+  const tab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : "overview";
+  const navAnchor = useRef<HTMLDivElement>(null);
+  const selectTab = (t: TabId) => {
+    setParams(t === "overview" ? {} : { tab: t }, { replace: true });
+    // If the sticky tab bar is pinned, jump back so the new tab starts at its top.
+    const el = navAnchor.current;
+    if (el && el.getBoundingClientRect().top < 0) window.scrollTo({ top: el.offsetTop, behavior: "instant" as ScrollBehavior });
+  };
   const { data: dir } = useDirectory();
   const [profileSt, reloadProfile] = usePromise(() => getProfile(id), [id]);
   const [financeSt, reloadFinance] = usePromise(() => getFinance(id), [id]);
@@ -605,13 +624,23 @@ function MemberProfile({ id }: { id: string }) {
           </div>
         </div>
       )}
-      <nav className="pnav">
-        <a href="#overview">Overview</a>
-        <a href="#issues">Issues</a>
-        <a href="#money">Money</a>
-        <a href="#votes">Votes</a>
-        <a href="#bills">Bills &amp; sources</a>
+      <div ref={navAnchor} />
+      <nav className="pnav" role="tablist" aria-label="Profile sections">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            aria-controls={t.id}
+            className={tab === t.id ? "on" : ""}
+            onClick={() => selectTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
       </nav>
+
+      <div className="ptabs-body" data-tab={tab}>
 
       {profile ? (
         <AnalysisView
@@ -620,7 +649,7 @@ function MemberProfile({ id }: { id: string }) {
           onRegen={() => run(true)}
         />
       ) : (
-        <Section id="overview" title="Overview">
+        <Section id={tab === "issues" ? "issues" : "overview"} title={tab === "issues" ? "Issue by issue" : "Overview"}>
           {gen.state === "running" ? (
             <Generating started={gen.started} />
           ) : gen.state === "error" || profileSt.status === "error" ? (
@@ -718,6 +747,7 @@ function MemberProfile({ id }: { id: string }) {
           </div>
         )}
       </Section>
+      </div>
     </div>
   );
 }

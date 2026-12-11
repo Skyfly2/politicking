@@ -358,3 +358,13 @@ h1, h2, h3, h4 { font-family: var(--serif); font-weight: 600; letter-spacing: -0
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
+
+/* profile tabs */
+.pnav button { padding: 6px 12px; border-radius: 7px; color: var(--muted); white-space: nowrap; font-weight: 500; font-size: 13px; background: none; border: 0; cursor: pointer; position: relative; transition: color .15s, background .15s; }
+.pnav button:hover { background: var(--panel-2); color: var(--text); }
+.pnav button.on { color: var(--text); background: var(--panel-2); }
+.pnav button.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -11px; height: 2px; border-radius: 2px; background: var(--accent); }
+.ptabs-body > .psec { display: none; }
+.ptabs-body[data-tab="overview"] > #overview, .ptabs-body[data-tab="issues"] > #issues,
+.ptabs-body[data-tab="money"] > #money, .ptabs-body[data-tab="votes"] > #votes,
+.ptabs-body[data-tab="bills"] > #bills { display: block; animation: fadein .18s ease; }
