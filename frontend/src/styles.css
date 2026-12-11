@@ -128,7 +128,7 @@ h1, h2, h3, h4 { font-family: var(--serif); font-weight: 600; letter-spacing: -0
 /* ---------- common ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
 .card.err { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
-.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--panel); padding: 8px 14px; border-radius: 9px; font-weight: 500; color: var(--text); transition: transform 0.08s, background 0.15s, opacity 0.15s; }
+.btn { display: inline-flex; align-items: center; white-space: nowrap; flex-shrink: 0; gap: 6px; border: 1px solid var(--line-2); background: var(--panel); padding: 8px 14px; border-radius: 9px; font-weight: 500; color: var(--text); transition: transform 0.08s, background 0.15s, opacity 0.15s; }
 .btn:hover { background: var(--panel-2); text-decoration: none; }
 .btn:active { transform: translateY(1px); }
 .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
