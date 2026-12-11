@@ -41,9 +41,6 @@ function Score({ label, value, hint, neutral }: { label: string; value: number |
         <span className="score-v">{v ?? "—"}</span>
         <span className="score-of">/100</span>
       </div>
-      <div className="gauge" aria-hidden>
-        <i style={{ transform: `scaleX(${(v ?? 0) / 100})` }} />
-      </div>
       <div className="score-hint">{hint}</div>
     </div>
   );
