@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { generateProfile, getFinance, getProfile, getVotes } from "../api";
+import { generateProfile, getConnections, getConstituents, getFinance, getNetwork, getProfile, getVotes, prefetchIntent } from "../api";
 import { STATE_NAMES, DELEGATE_STATES, fmtMoney, partyName, useDirectory } from "../store";
 import { GenArt } from "../brand/Loaders";
 import EmptyState from "../brand/EmptyState";
 import Portrait from "../brand/Portrait";
-import type { Analysis, Finance, IssueComparison, Member, Profile, Verdict, VotesFile } from "../types";
+import type { Analysis, ConnectionsFile, ConstituentProfile, Finance, IssueComparison, Member, NetworkFile, NetworkPeer, Profile, Verdict, VotesFile } from "../types";
 
 // ---------- async helper bound to a member id ----------
 type St<T> = { status: "loading" } | { status: "ok"; data: T } | { status: "error"; error: string };
@@ -533,6 +533,261 @@ function Votes({ v }: { v: VotesFile }) {
   );
 }
 
+// ---------- constituents ----------
+function NotYet({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="card">
+      <EmptyState kind="notfound" title={title} compact>
+        <p className="muted">{children}</p>
+      </EmptyState>
+    </div>
+  );
+}
+
+const pct1 = (v: number) => `${v.toFixed(v >= 10 ? 0 : 1)}%`;
+type FigKind = "pct" | "money" | "years" | "count";
+function fmtFig(v: number, kind: FigKind) {
+  if (kind === "pct") return pct1(v);
+  if (kind === "money") return fmtMoney(v);
+  if (kind === "years") return v.toFixed(1);
+  return v.toLocaleString("en-US");
+}
+function delta(v: number, us: number | undefined, kind: FigKind): string | null {
+  if (us == null || !Number.isFinite(us) || us === 0) return null;
+  if (kind === "pct") {
+    const d = v - us;
+    return Math.abs(d) < 0.05 ? "Same as U.S." : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts vs U.S.`;
+  }
+  if (kind === "years") {
+    const d = v - us;
+    return Math.abs(d) < 0.05 ? "Same as U.S." : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} yrs vs U.S.`;
+  }
+  const r = Math.round(((v - us) / us) * 100);
+  return r === 0 ? "Same as U.S." : `${r > 0 ? "+" : "−"}${Math.abs(r)}% vs U.S.`;
+}
+
+function Constituents({ c }: { c: ConstituentProfile }) {
+  const figs: Array<{ k: keyof ConstituentProfile; label: string; kind: FigKind }> = [
+    { k: "population", label: "Population", kind: "count" },
+    { k: "medianHouseholdIncome", label: "Median household income", kind: "money" },
+    { k: "povertyRate", label: "In poverty", kind: "pct" },
+    { k: "uninsuredRate", label: "Uninsured", kind: "pct" },
+    { k: "bachelorsOrHigher", label: "Bachelor's degree or higher", kind: "pct" },
+    { k: "veterans", label: "Veterans (of adults)", kind: "pct" },
+    { k: "medianAge", label: "Median age", kind: "years" },
+    { k: "unemploymentRate", label: "Unemployed", kind: "pct" },
+  ];
+  const shown = figs.filter((f) => typeof c[f.k] === "number");
+  const race = [...(c.race ?? [])].filter((r) => r.pct > 0).sort((a, b) => b.pct - a.pct);
+  const raceSum = race.reduce((s, r) => s + r.pct, 0) || 1;
+  const maxInd = Math.max(1, ...(c.topIndustries ?? []).map((i) => i.pct));
+  const swatch = ["c1", "c2", "c3", "c4", "c5", "c4"];
+  return (
+    <div className="money">
+      <p className="muted tiny">
+        {c.name} · {c.source}, {c.year}
+      </p>
+      <div className="kpis">
+        {shown.map((f) => {
+          const v = c[f.k] as number;
+          const d = f.k === "population" ? null : delta(v, c.national?.[f.k as string], f.kind);
+          return (
+            <div className="kpi" key={f.k}>
+              <div className="kpi-v">{fmtFig(v, f.kind)}</div>
+              <div className="kpi-k">{f.label}</div>
+              {d && <div className="muted tiny">{d}</div>}
+            </div>
+          );
+        })}
+      </div>
+
+      {race.length > 0 && (
+        <div className="card">
+          <div className="col-k">Race &amp; ethnicity</div>
+          <div className="stack" role="img" aria-label="Race and ethnicity">
+            {race.map((r, i) => (
+              <div key={r.group} className={`stack-seg ${swatch[i] ?? "c5"}`} style={{ flexGrow: r.pct }} title={`${r.group}: ${pct1(r.pct)}`} />
+            ))}
+          </div>
+          <div className="stack-legend">
+            {race.map((r, i) => (
+              <span key={r.group}>
+                <i className={`sw ${swatch[i] ?? "c5"}`} />
+                {r.group} <b>{pct1((r.pct / raceSum) * 100)}</b>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {c.topIndustries?.length > 0 && (
+        <div className="card">
+          <div className="col-k">Top industries by employment</div>
+          {c.topIndustries.map((i) => (
+            <div className="hrow" key={i.industry}>
+              <span className="hrow-k">{i.industry}</span>
+              <div className="hbar">
+                <div style={{ transform: `scaleX(${i.pct / maxInd})` }} />
+              </div>
+              <span className="hrow-v">{pct1(i.pct)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- connections ----------
+function PeerLink({ id, name }: { id: string; name: string }) {
+  return (
+    <Link to={`/member/${id}`} onPointerEnter={() => prefetchIntent(id)} onPointerLeave={() => prefetchIntent(null)} onFocus={() => prefetchIntent(id)}>
+      {name}
+    </Link>
+  );
+}
+function PeerTable({ title, rows }: { title: string; rows: NetworkPeer[] }) {
+  if (!rows?.length) return null;
+  return (
+    <div className="card">
+      <div className="col-k">{title}</div>
+      <table className="tbl compact">
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id}>
+              <td>
+                <PeerLink id={p.id} name={p.name} />
+              </td>
+              <td>
+                <span className={`t-${p.party}`}>{p.party}</span>
+              </td>
+              <td className="num">{Math.round(p.agreement <= 1 ? p.agreement * 100 : p.agreement)}% agree</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const CONN_LABEL: Record<string, string> = {
+  family: "Family",
+  business: "Business",
+  "former-employer": "Former employers",
+  lobbyist: "Lobbyists",
+  "former-staff": "Former staff",
+  donor: "Donors",
+  organization: "Organizations",
+  "stock-holding": "Stock holdings",
+  endorsement: "Endorsements",
+  other: "Other",
+};
+
+function Network({ n }: { n: NetworkFile }) {
+  return (
+    <>
+      {n.committees?.length > 0 && (
+        <div className="card">
+          <div className="col-k">Committees</div>
+          <ul className="bills">
+            {n.committees.map((c) => (
+              <li key={c.name}>
+                <span className="bill-tag">{c.role || "Member"}</span>
+                <span>{c.name}</span>
+                {c.subcommittees?.length > 0 && <span className="muted tiny">{c.subcommittees.join(" · ")}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="money-grid">
+        <PeerTable title="Votes most like them" rows={n.votingAllies} />
+        <PeerTable title="Allies across the aisle" rows={n.crossPartyAllies} />
+        <PeerTable title="Votes least like them" rows={n.leastAligned} />
+      </div>
+    </>
+  );
+}
+
+function Known({ k }: { k: ConnectionsFile }) {
+  const groups = new Map<string, ConnectionsFile["connections"]>();
+  for (const c of k.connections ?? []) {
+    const g = groups.get(c.type) ?? [];
+    g.push(c);
+    groups.set(c.type, g);
+  }
+  return (
+    <>
+      {k.summary && <p>{k.summary}</p>}
+      {groups.size === 0 && <p className="muted">No documented connections found.</p>}
+      {[...groups.entries()].map(([type, items]) => (
+        <div className="card" key={type}>
+          <div className="col-k">{CONN_LABEL[type] ?? type}</div>
+          <div className="interests">
+            {items.map((c, i) => (
+              <div className="interest" key={i}>
+                <div className="interest-top">
+                  <b>{c.memberId ? <PeerLink id={c.memberId} name={c.name} /> : c.name}</b>
+                  <span className="muted">{c.relation}</span>
+                </div>
+                <div>{c.detail}</div>
+                {(c.url || c.date) && (
+                  <div className="muted tiny">
+                    {c.url && (
+                      <a href={c.url} target="_blank" rel="noreferrer">
+                        Source ↗
+                      </a>
+                    )}
+                    {c.url && c.date && " · "}
+                    {c.date}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      {k.sources?.length > 0 && (
+        <div className="card">
+          <div className="col-k">Sources</div>
+          <ol className="sources">
+            {k.sources.map((s, i) => (
+              <li key={i}>
+                <a href={s.url} target="_blank" rel="noreferrer">
+                  {s.title || s.url}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Connections({ net, known }: { net: St<NetworkFile | null>; known: St<ConnectionsFile | null> }) {
+  if (net.status === "loading" || known.status === "loading")
+    return (
+      <div className="card">
+        <Skel h={20} n={6} />
+      </div>
+    );
+  const n = net.status === "ok" ? net.data : null;
+  const k = known.status === "ok" ? known.data : null;
+  if (!n && !k)
+    return (
+      <NotYet title="Connections are still being mapped.">
+        Committee seats, voting allies and documented ties for this member aren’t on the record yet. Check back soon.
+      </NotYet>
+    );
+  return (
+    <div className="money">
+      {k && <Known k={k} />}
+      {n && <Network n={n} />}
+    </div>
+  );
+}
+
 // ---------- page ----------
 export default function ProfilePage() {
   const { id = "" } = useParams();
@@ -545,6 +800,8 @@ const TABS = [
   { id: "issues", label: "Issues" },
   { id: "money", label: "Money" },
   { id: "votes", label: "Votes" },
+  { id: "constituents", label: "Constituents" },
+  { id: "connections", label: "Connections" },
   { id: "bills", label: "Bills & sources" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -564,6 +821,8 @@ function MemberProfile({ id }: { id: string }) {
   const [profileSt, reloadProfile] = usePromise(() => getProfile(id), [id]);
   const [financeSt, reloadFinance] = usePromise(() => getFinance(id), [id]);
   const [votesSt] = usePromise(() => getVotes(id), [id]);
+  const [networkSt] = usePromise(() => getNetwork(id), [id]);
+  const [knownSt] = usePromise(() => getConnections(id), [id]);
   const [gen, setGen] = useState<{ state: "idle" } | { state: "running"; started: number } | { state: "error"; error: string }>({
     state: "idle",
   });
@@ -594,6 +853,8 @@ function MemberProfile({ id }: { id: string }) {
 
   const profile = generated ?? (profileSt.status === "ok" ? profileSt.data : null);
   const member: Member | null = dir?.byId.get(id) ?? profile?.member ?? null;
+  const cKey = member ? (member.chamber === "senate" ? member.state : member.districtKey ?? member.state) : null;
+  const [constSt] = usePromise(() => (cKey ? getConstituents(cKey) : new Promise<null>(() => {})), [cKey]);
   const finance = financeSt.status === "ok" && financeSt.data ? financeSt.data : profile?.finance ?? null;
   const financeDone = financeSt.status !== "loading" || !!profile?.finance;
 
@@ -702,6 +963,26 @@ function MemberProfile({ id }: { id: string }) {
         ) : (
           <div className="card muted">No voting record available.</div>
         )}
+      </Section>
+
+      <Section id="constituents" title="Who they represent">
+        {constSt.status === "loading" ? (
+          <div className="card">
+            <Skel h={44} />
+            <Skel h={20} n={5} />
+          </div>
+        ) : constSt.status === "ok" && constSt.data ? (
+          <Constituents c={constSt.data} />
+        ) : (
+          <NotYet title="The census numbers aren’t in yet.">
+            We’re still compiling who lives in {cKey && member?.chamber === "senate" ? STATE_NAMES[cKey] ?? cKey : "this district"}: income, health
+            coverage, education and work. Check back soon.
+          </NotYet>
+        )}
+      </Section>
+
+      <Section id="connections" title="Connections">
+        <Connections net={networkSt} known={knownSt} />
       </Section>
 
       <Section id="bills" title="Sponsored bills & sources">

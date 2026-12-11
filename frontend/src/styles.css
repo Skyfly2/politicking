@@ -312,6 +312,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .ptabs-body > .psec { display: none; }
 .ptabs-body[data-tab="overview"] > #overview, .ptabs-body[data-tab="issues"] > #issues,
 .ptabs-body[data-tab="money"] > #money, .ptabs-body[data-tab="votes"] > #votes,
+.ptabs-body[data-tab="constituents"] > #constituents, .ptabs-body[data-tab="connections"] > #connections,
 .ptabs-body[data-tab="bills"] > #bills { display: block; animation: fadein 0.18s ease; }
 .psec { padding-top: 22px; scroll-margin-top: 56px; }
 .psec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }

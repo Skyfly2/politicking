@@ -1,6 +1,6 @@
 import { getJSON, HttpError } from "./store";
 import { markPhotoFailed } from "./brand/Portrait";
-import type { ChatMessage, ChatResponse, Finance, GenerateResponse, Profile, VotesFile } from "./types";
+import type { ChatMessage, ChatResponse, ConnectionsFile, ConstituentProfile, Finance, GenerateResponse, NetworkFile, Profile, VotesFile } from "./types";
 
 // Every member fetch is cached in a module-level Map so revisits never hit the network.
 // `null` = known-missing (404), so a revisit to an ungenerated profile is instant too.
@@ -24,6 +24,15 @@ function memo<T>(map: Map<string, Promise<T | null>>, id: string, load: () => Pr
 export const getProfile = (id: string) =>
   memo(profiles, id, () => getJSON<Profile>(`/data/profiles/${id}.json`, { cache: false }));
 export const getVotes = (id: string) => memo(votes, id, () => getJSON<VotesFile>(`/data/votes/${id}.json`, { cache: false }));
+const constituents = new Map<string, Promise<ConstituentProfile | null>>();
+const networks = new Map<string, Promise<NetworkFile | null>>();
+const connections = new Map<string, Promise<ConnectionsFile | null>>();
+/** key = districtKey for House members ("CA-12"), 2-letter state for senators. */
+export const getConstituents = (key: string) =>
+  memo(constituents, key, () => getJSON<ConstituentProfile>(`/data/constituents/${key}.json`, { cache: false }));
+export const getNetwork = (id: string) => memo(networks, id, () => getJSON<NetworkFile>(`/data/network/${id}.json`, { cache: false }));
+export const getConnections = (id: string) =>
+  memo(connections, id, () => getJSON<ConnectionsFile>(`/data/connections/${id}.json`, { cache: false }));
 export const getFinance = (id: string) =>
   memo(finances, id, () => getJSON<Finance>(`/api/finance/${id}`, { cache: false }));
 

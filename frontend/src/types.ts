@@ -119,3 +119,66 @@ export type ChatResponse = { reply: string; matches: ChatMatch[] };
 
 export type DistrictProps = { key: string; state: string; district: number; name: string };
 export type StateProps = { state: string; name: string };
+
+// ---------- constituents & connections (v3) ----------
+export type ConstituentProfile = {
+  key: string;
+  name: string;
+  source: string;
+  year: number;
+  population: number;
+  medianAge: number | null;
+  medianHouseholdIncome: number | null;
+  perCapitaIncome: number | null;
+  povertyRate: number | null;
+  unemploymentRate: number | null;
+  uninsuredRate: number | null;
+  bachelorsOrHigher: number | null;
+  veterans: number | null;
+  foreignBorn: number | null;
+  over65: number | null;
+  under18: number | null;
+  homeownership: number | null;
+  medianHomeValue: number | null;
+  medianRent: number | null;
+  race: Array<{ group: string; pct: number }>;
+  topIndustries: Array<{ industry: string; pct: number }>;
+  national: Partial<Record<string, number>>;
+};
+
+export type NetworkPeer = { id: string; name: string; party: string; agreement: number };
+export type NetworkFile = {
+  id: string;
+  committees: Array<{ name: string; role: string | null; subcommittees: string[] }>;
+  votingAllies: NetworkPeer[];
+  crossPartyAllies: NetworkPeer[];
+  leastAligned: NetworkPeer[];
+};
+
+export type ConnectionType =
+  | "family"
+  | "business"
+  | "former-employer"
+  | "lobbyist"
+  | "former-staff"
+  | "donor"
+  | "organization"
+  | "stock-holding"
+  | "endorsement"
+  | "other";
+export type ConnectionsFile = {
+  id: string;
+  generatedAt: string;
+  status: "complete";
+  summary: string;
+  connections: Array<{
+    name: string;
+    type: ConnectionType;
+    relation: string;
+    detail: string;
+    memberId?: string | null;
+    url: string | null;
+    date: string | null;
+  }>;
+  sources: Array<{ title: string; url: string }>;
+};
