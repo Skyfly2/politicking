@@ -659,3 +659,10 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- share (button in the profile band; panel styles load with the lazy chunk) ---------- */
+.phead-links .share-btn {
+  display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--r-sm); padding: 7px 13px 7px 11px;
+  background: var(--gold); color: #0b1f3f; font: 800 14px/1 var(--font-text);
+}
+.phead-links .share-btn:hover, .phead-links .share-btn[aria-expanded="true"] { background: var(--gold-hi); }

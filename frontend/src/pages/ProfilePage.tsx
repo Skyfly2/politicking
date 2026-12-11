@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { generateProfile, getConnections, getConstituents, getFinance, getNetwork, getProfile, getVotes, prefetchIntent } from "../api";
 import { STATE_NAMES, DELEGATE_STATES, fmtMoney, partyName, useDirectory } from "../store";
 import { GenArt } from "../brand/Loaders";
 import EmptyState from "../brand/EmptyState";
 import Portrait from "../brand/Portrait";
+// Share cards (canvas renderer + panel) live in their own lazy chunk.
+const loadSharePanel = () => import("../share/SharePanel");
+const SharePanel = lazy(loadSharePanel);
 import type { Analysis, ConnectionsFile, ConstituentProfile, Finance, IssueComparison, Member, NetworkFile, NetworkPeer, Profile, Verdict, VotesFile } from "../types";
 
 // ---------- async helper bound to a member id ----------
@@ -93,7 +97,7 @@ function Section({ id, title, aside, children }: { id: string; title: string; as
 }
 
 // ---------- header ----------
-function Header({ m }: { m: Member }) {
+function Header({ m, share }: { m: Member; share?: { open: boolean; toggle: () => void; ref: React.RefObject<HTMLButtonElement> } }) {
   const where =
     m.chamber === "senate"
       ? `U.S. Senator · ${STATE_NAMES[m.state] ?? m.state}`
@@ -112,6 +116,24 @@ function Header({ m }: { m: Member }) {
         <h1>{m.name}</h1>
         <div className="phead-where">{where}</div>
         <div className="phead-links">
+          {share && (
+            <button
+              type="button"
+              ref={share.ref}
+              className="share-btn"
+              onClick={share.toggle}
+              onPointerEnter={() => void loadSharePanel()}
+              onFocus={() => void loadSharePanel()}
+              aria-expanded={share.open}
+              aria-haspopup="dialog"
+              aria-label={`Share ${m.name}: download an image for social media`}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 10.5V1.8M4.6 5 8 1.6 11.4 5M2.5 9v5h11V9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+              </svg>
+              Share
+            </button>
+          )}
           {m.url && (
             <a href={m.url} target="_blank" rel="noreferrer">
               Official site ↗
@@ -853,6 +875,13 @@ function MemberProfile({ id }: { id: string }) {
   const cKey = member ? (member.chamber === "senate" ? member.state : member.districtKey ?? member.state) : null;
   const [constSt] = usePromise(() => (cKey ? getConstituents(cKey) : new Promise<null>(() => {})), [cKey]);
   const finance = financeSt.status === "ok" && financeSt.data ? financeSt.data : profile?.finance ?? null;
+  const partyAlignment = partyPct(votesSt.status === "ok" ? votesSt.data?.stats.partyLineRate : null) ?? profile?.partyAlignment ?? null;
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareBtn = useRef<HTMLButtonElement>(null);
+  const closeShare = useCallback(() => {
+    setShareOpen(false);
+    shareBtn.current?.focus();
+  }, []);
   const financeDone = financeSt.status !== "loading" || !!profile?.finance;
 
   if (dir && !member && profileSt.status !== "loading") {
@@ -873,7 +902,7 @@ function MemberProfile({ id }: { id: string }) {
   return (
     <div className="page profile">
       {member ? (
-        <Header m={member} />
+        <Header m={member} share={{ open: shareOpen, toggle: () => (shareOpen ? closeShare() : setShareOpen(true)), ref: shareBtn }} />
       ) : (
         <div className="phead">
           <div className="skel phead-photo" />
@@ -883,6 +912,13 @@ function MemberProfile({ id }: { id: string }) {
           </div>
         </div>
       )}
+      {shareOpen && member &&
+        createPortal(
+          <Suspense fallback={null}>
+            <SharePanel member={member} analysis={profile?.analysis ?? null} finance={finance} partyAlignment={partyAlignment} onClose={closeShare} />
+          </Suspense>,
+          document.body,
+        )}
       <div ref={navAnchor} />
       <nav className="pnav" role="tablist" aria-label="Profile sections">
         {TABS.map((t) => (
@@ -904,7 +940,7 @@ function MemberProfile({ id }: { id: string }) {
       {profile ? (
         <AnalysisView
           a={profile.analysis}
-          party={partyPct(votesSt.status === "ok" ? votesSt.data?.stats.partyLineRate : null) ?? profile.partyAlignment ?? null}
+          party={partyAlignment}
           onRegen={() => run(true)}
         />
       ) : (
