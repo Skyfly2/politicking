@@ -162,7 +162,7 @@
 .cd-step { display: flex; align-items: center; gap: 10px; font: 600 14px/1.35 var(--font-body); color: var(--text); animation: cd-rv 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .cd-step > span { transition: opacity 0.25s; }
 .cd-step.is-done > span, .cd-step.is-stopped > span { opacity: 0.55; }
-.cd-step.is-active { color: var(--text); }
+.cd-step.is-active { color: var(--text); font-weight: 700; }
 .cd-si { flex: none; overflow: visible; }
 .cd-si-blot { fill: var(--gold); transform-box: fill-box; transform-origin: center; animation: cd-blot 1.1s ease-in-out infinite; }
 .cd-si-ring { fill: none; stroke: var(--gold); stroke-width: 1.8; transform-box: fill-box; transform-origin: center; animation: cd-ring 1.4s ease-out infinite; }
@@ -250,7 +250,13 @@
   .cd-panel { height: min(62dvh, 620px); }
   .cd-head { padding-left: 16px; }
   .cd-log { padding-inline: 16px; }
-  .cd-rank-n { font-size: 36px; }
+  .cd-rank-n { font-size: 34px; }
+  .cd-rank-row { gap: 10px; }
+  .cd-rank-name { font-size: 16px; }
+  .cd-rank-score { font-size: 22px; }
+  .cd-rank-score::after { display: none; }
+  .cd-title { font-size: 19px; white-space: nowrap; }
+  .cd-head { padding-top: 12px; padding-bottom: 12px; }
   .cd-q p { font-size: 19px; }
 }
 

@@ -101,7 +101,7 @@
     --R: #f0485c;
     --I: #a071f2;
     --S: #bd80bc;
-    --V: #2b3750;
+    --V: #3a465f;
     --good: #2fbf71;
     --mid: #f2b21b;
     --mid-text: #f2b21b;
@@ -440,6 +440,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .kpi:nth-child(4n + 1) { padding-left: 0; border-left: 0; }
 .kpi-v { font-weight: 900; font-stretch: var(--wide); font-size: clamp(32px, 4.2cqw, 56px); line-height: 0.92; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .kpi-k { color: var(--muted); margin-top: 10px; }
+.money > .muted.tiny:first-child { margin: -16px 0 -8px; }
 .kpi .muted.tiny { margin-top: 6px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .stack { display: flex; height: 28px; gap: 2px; margin: 4px 0 16px; border-radius: var(--r-sm); overflow: hidden; }
 .stack-seg { min-width: 3px; }
@@ -478,7 +479,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .type.t-pac { color: var(--ink); }
 .so { font-weight: 900; } .so-support { color: var(--good); } .so-oppose { color: var(--bad); }
 .interests { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 32px; }
-.interest { border-top: 1px solid var(--hair); padding: 14px 0 16px; font-size: 15px; display: grid; gap: 4px; }
+.interest { border-top: 1px solid var(--hair); padding: 14px 0 16px; font-size: 15px; display: grid; gap: 4px; align-content: start; }
 .interest-top { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap; }
 .interest-top b { font-weight: 800; font-size: 17px; letter-spacing: -0.015em; }
 .interest-top b a { text-decoration: none; }
@@ -563,7 +564,9 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 .cd-rank-photo { flex: none; width: 40px; height: 49px; object-fit: cover; border-radius: var(--r-sm); }
 
 /* ---------- leaderboards (home) ---------- */
-.lb-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 40px 56px; margin: 64px 0 8px; padding-top: 48px; border-top: 1px solid var(--hair); }
+.lb-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; margin: 64px 0 8px; padding-top: 48px; border-top: 1px solid var(--hair); }
+.lb { display: grid; grid-row: span 3; grid-template-rows: subgrid; min-width: 0; }
+.lb-title { align-self: end; }
 .lb-title { margin: 0; font-weight: 900; font-stretch: var(--wide); font-size: clamp(24px, 2.6cqw, 32px); line-height: 1.05; letter-spacing: -0.035em; text-wrap: balance; }
 .lb-note { color: var(--muted); margin: 10px 0 18px; }
 .lb-list { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
@@ -583,6 +586,8 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
   .ov-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .lb-wrap { grid-template-columns: minmax(0, 1fr); }
+  .lb + .lb { margin-top: 48px; }
 }
 @media (max-width: 900px) {
   :root { --top-h: 58px; }
@@ -608,8 +613,12 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height
   .kpi:nth-child(odd) { padding-left: 0; border-left: 0; }
   .kpi-v { font-size: clamp(28px, 8.4cqw, 44px); }
   .scores { grid-template-columns: 1fr; gap: 24px; }
-  .score { padding-left: 18px; border-left-width: 7px; }
-  .score-v { font-size: 84px; }
+  .score { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; padding: 4px 0 4px 16px; border-left-width: 7px; }
+  .score-fig { grid-column: 1; grid-row: 1 / span 2; margin: 0; }
+  .score-label { grid-column: 2; grid-row: 1; align-self: end; }
+  .score-hint { grid-column: 2; grid-row: 2; align-self: start; margin-top: 4px; font-size: 13.5px; }
+  .score-v { font-size: 72px; }
+  .score-of { display: none; }
   .topnav a:not(.cta) { display: none; }
   .topnav a.cta { font-size: 14px; padding: 8px 12px; }
   .phead { gap: 18px; align-items: start; padding-top: 28px; padding-bottom: 28px; }

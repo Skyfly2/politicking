@@ -124,7 +124,7 @@ function Header({ m }: { m: Member }) {
           )}
           {m.fecIds[0] && (
             <a href={`https://www.fec.gov/data/candidate/${m.fecIds[0]}/`} target="_blank" rel="noreferrer">
-              FEC ↗
+              Campaign filings ↗
             </a>
           )}
           <a href={`https://www.congress.gov/member/${m.id}`} target="_blank" rel="noreferrer">
@@ -582,7 +582,7 @@ function Constituents({ c }: { c: ConstituentProfile }) {
   return (
     <div className="money">
       <p className="muted tiny">
-        {c.name} · {c.source}, {c.year}
+        {c.name} · U.S. Census Bureau estimates, {c.year}
       </p>
       <div className="kpis">
         {shown.map((f) => {
