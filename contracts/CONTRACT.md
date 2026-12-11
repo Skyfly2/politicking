@@ -13,7 +13,7 @@ Browser ──► CloudFront (https://<dist>.cloudfront.net)
 - One bucket. Site files at `s3://BUCKET/` root (index.html, assets/), data at `s3://BUCKET/data/...`. CloudFront default behavior → S3 (OAC); `/api/*` behavior → Lambda Function URL (no caching, all methods, forward body/query).
 - Frontend uses RELATIVE URLs only (`/data/...`, `/api/...`). In `vite dev`, proxy `/data` and `/api` to `VITE_PROXY_TARGET` (the CloudFront URL).
 - Keys may be missing at first: datagov key falls back to `DEMO_KEY` (heavily rate-limited — cache + backoff on 429). If the OpenRouter key is missing, `/api/generate` and `/api/chat` return HTTP 503 `{ status:"error", error:"OPENROUTER key not configured" }`.
-- Secrets: SSM Parameter Store SecureString `/politicking/openrouter_api_key`, `/politicking/datagov_api_key` (api.data.gov key; works for FEC + Congress.gov). Lambda reads them at cold start.
+- Secrets: **AWS Secrets Manager** secrets `politicking/openrouter_api_key` and `politicking/datagov_api_key` (plain SecretString; api.data.gov key works for FEC + Congress.gov). Lambda IAM may only `secretsmanager:GetSecretValue` on exactly those two ARNs. Lambda fetches them at cold start and caches in memory — never in env vars, never logged, never returned in responses. Setting them: `infra/set-keys.sh` reads from a file or stdin (`--secret-string file://...`), never as a CLI argument (shows in `ps`/shell history). Keys never reach the browser — all third-party calls go through the Lambda.
 - LLM: OpenRouter, model `openai/gpt-6-luna`, web search via `plugins: [{ "id": "web", "max_results": 8 }]`. No memory, stateless.
 
 ## IDs
