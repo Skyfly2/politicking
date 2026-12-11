@@ -108,7 +108,9 @@ export default function ChatDock() {
         <label className="sr-only" htmlFor="cd-input">
           Ask Politicking
         </label>
-        {!text && <RotatingHint hints={ctx.hints} onChange={(h) => (hintRef.current = h)} />}
+        {!text && <RotatingHint hints={ctx.hints} onChange={(h) => {
+            hintRef.current = h;
+          }} />}
         <input
           id="cd-input"
           ref={inputRef}

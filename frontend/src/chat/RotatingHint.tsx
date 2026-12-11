@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Cycles through prompt ideas in the empty chat bar (pure CSS transitions on transform/opacity). */
 export default function RotatingHint({ hints, onChange, every = 3200 }: { hints: string[]; onChange?: (h: string) => void; every?: number }) {
@@ -12,7 +12,13 @@ export default function RotatingHint({ hints, onChange, every = 3200 }: { hints:
     return () => clearInterval(t);
   }, [key, every, hints.length]);
   const hint = hints[i % Math.max(1, hints.length)] ?? "";
-  useEffect(() => onChange?.(hint), [hint, onChange]);
+  // Keep the latest callback in a ref so the effect only runs when the hint changes,
+  // and never return its result (React would treat a return value as cleanup).
+  const cb = useRef(onChange);
+  cb.current = onChange;
+  useEffect(() => {
+    cb.current?.(hint);
+  }, [hint]);
   return (
     <span className="cd-hint" id="cd-hint" aria-live="off">
       <span key={hint} className="cd-hint-t">
