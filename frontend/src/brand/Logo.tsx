@@ -1,38 +1,38 @@
-import { useId } from "react";
-
 /**
- * The Politicking mark: a speech bubble split down the middle.
- * Left half = what they SAY (ink), right half = what they DO (civic gold).
- * One tick runs across both halves: the claim, checked against the record.
+ * Politicking mark: a small crown (politic-KING). Three points topped with
+ * gold ballot squares, a tick on the crown's face: the record, checked.
  */
-export function Mark({ size = 26, title }: { size?: number; title?: string }) {
-  const id = useId().replace(/:/g, "");
+export function Crown({ size = 22, className = "", title }: { size?: number; className?: string; title?: string }) {
   return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 32 32" role={title ? "img" : undefined} aria-hidden={title ? undefined : true}>
+    <svg
+      className={`crown ${className}`}
+      width={size}
+      height={(size * 18) / 28}
+      viewBox="0 0 28 18"
+      role={title ? "img" : undefined}
+      aria-hidden={title ? undefined : true}
+    >
       {title && <title>{title}</title>}
-      <defs>
-        <clipPath id={`${id}l`}>
-          <rect width="16" height="32" />
-        </clipPath>
-        <clipPath id={`${id}r`}>
-          <rect x="16" width="16" height="32" />
-        </clipPath>
-      </defs>
-      <rect x="3" y="4" width="26" height="20" rx="6" fill="var(--gold)" />
-      <path d="M16 4H9a6 6 0 0 0-6 6v8a6 6 0 0 0 6 6h7zM8.5 22 7 29.5l8-6.5z" fill="var(--ink)" />
-      <path className="mark-tick" d="M9.5 14.2l4 4L22.8 9" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" stroke="var(--bg)" clipPath={`url(#${id}l)`} />
-      <path className="mark-tick" d="M9.5 14.2l4 4L22.8 9" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" stroke="var(--brand-ink)" clipPath={`url(#${id}r)`} />
+      <path d="M3.2 15 2.5 6l6 4.6L14 4l5.5 6.6 6-4.6-.7 9z" className="crown-body" />
+      <rect x="3" y="13.2" width="22" height="3.6" rx="1.2" className="crown-band" />
+      <rect x="1" y="2.6" width="3" height="3" rx=".6" className="crown-gem" />
+      <rect x="12.5" y=".4" width="3" height="3" rx=".6" className="crown-gem" />
+      <rect x="24" y="2.6" width="3" height="3" rx=".6" className="crown-gem" />
+      <path d="M11.1 9.9l2 2 3.9-4.1" className="crown-tick" />
     </svg>
   );
 }
 
-/** Wordmark: lowercase serif with the three i-dots set as gold ballot squares. */
+/** Wordmark: lowercase serif "politic" + emphasised "king", crowned. */
 export function Wordmark() {
-  const i = <span className="wm-i">ı</span>;
   return (
     <span className="wordmark" aria-label="politicking">
       <span aria-hidden>
-        pol{i}t{i}ck{i}ng
+        politic
+        <span className="wm-king">
+          <Crown className="wm-crown" />
+          king
+        </span>
       </span>
     </span>
   );
@@ -41,7 +41,6 @@ export function Wordmark() {
 export default function Logo({ tag = true }: { tag?: boolean }) {
   return (
     <>
-      <Mark />
       <Wordmark />
       {tag && <span className="brand-tag">say · do · pay</span>}
     </>

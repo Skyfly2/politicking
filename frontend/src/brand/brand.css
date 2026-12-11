@@ -1,14 +1,18 @@
 /* ================= Politicking brand =================
    Mark, wordmark, loaders, empty states. All animation on transform/opacity. */
 
-/* ---------- mark + wordmark ---------- */
-.mark { flex: none; display: block; }
-.brand { gap: 8px; }
-.wordmark { font-family: var(--font-display); font-weight: 700; font-size: 21px; letter-spacing: -0.025em; line-height: 1; color: var(--text); }
-.wm-i { position: relative; display: inline-block; }
-.wm-i::after { content: ""; position: absolute; left: 50%; top: 0.02em; width: 0.2em; height: 0.2em; margin-left: -0.1em; border-radius: 1.5px; background: var(--gold); }
-.brand-tag { margin-left: 4px; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 20px; font: 600 10.5px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
-.brand:hover .mark-tick { opacity: 0.85; }
+/* ---------- crown + wordmark (politic-KING) ---------- */
+.crown { display: block; flex: none; overflow: visible; }
+.crown-body { fill: var(--gold); }
+.crown-band { fill: var(--gold-deep); }
+.crown-gem { fill: var(--gold); }
+.crown-tick { fill: none; stroke: var(--brand-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.brand { gap: 10px; }
+.wordmark { display: inline-block; padding-top: 0.5em; font-family: var(--font-display); font-weight: 400; font-size: 22px; letter-spacing: -0.02em; line-height: 1; color: var(--text); }
+.wm-king { position: relative; display: inline-block; font-weight: 700; color: var(--king); letter-spacing: -0.01em; }
+.wm-crown { position: absolute; left: 50%; top: -0.66em; width: 0.98em; height: auto; transform: translateX(-50%); transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.brand:hover .wm-crown { transform: translateX(-50%) translateY(-2px) rotate(-6deg); }
+.brand-tag { margin-left: 2px; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 20px; font: 600 10.5px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; align-self: center; margin-top: 0.5em; }
 @media (max-width: 560px) { .brand-tag { display: none; } }
 
 /* ---------- spinner ---------- */

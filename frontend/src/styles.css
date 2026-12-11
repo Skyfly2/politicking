@@ -12,6 +12,7 @@
   --ink: #14161b;
   --gold: #f2b83b;
   --gold-deep: #b9811a;
+  --king: #a8720f; /* gold text that still passes on paper */
   --accent: #0d7a8a; /* links/focus: civic teal, deliberately not red or blue */
   --D: #2f6fde;
   --D-soft: #dbe7fb;
@@ -48,6 +49,7 @@
     --ink: #e8e9ec;
     --gold: #f5c451;
     --gold-deep: #d9a032;
+    --king: #f5c451;
     --accent: #4cc3d1;
     --D: #4c86f0;
     --D-soft: #1c2b48;
