@@ -1,0 +1,710 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { generateProfile, getFinance, getProfile, getVotes } from "../api";
+import { STATE_NAMES, DELEGATE_STATES, fmtMoney, partyName, useDirectory } from "../store";
+import type { Analysis, Finance, IssueComparison, Member, Profile, Verdict, VotesFile } from "../types";
+
+// ---------- async helper bound to a member id ----------
+type St<T> = { status: "loading" } | { status: "ok"; data: T } | { status: "error"; error: string };
+function usePromise<T>(fn: () => Promise<T>, deps: unknown[]): [St<T>, () => void] {
+  const [state, setState] = useState<St<T>>({ status: "loading" });
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState({ status: "loading" });
+    fn().then(
+      (data) => live && setState({ status: "ok", data }),
+      (e: Error) => live && setState({ status: "error", error: e.message || String(e) }),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, nonce]);
+  return [state, () => setNonce((n) => n + 1)];
+}
+
+// ---------- small visual primitives ----------
+function Score({ label, value, hint }: { label: string; value: number | null; hint: string }) {
+  const v = value == null ? null : Math.max(0, Math.min(100, Math.round(value)));
+  const tone = v == null ? "na" : v >= 70 ? "good" : v >= 40 ? "mid" : "bad";
+  const R = 34, C = 2 * Math.PI * R;
+  return (
+    <div className={`score tone-${tone}`}>
+      <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden>
+        <circle cx="40" cy="40" r={R} className="ring-bg" />
+        <circle cx="40" cy="40" r={R} className="ring" strokeDasharray={`${((v ?? 0) / 100) * C} ${C}`} transform="rotate(-90 40 40)" />
+        <text x="40" y="46" textAnchor="middle">{v ?? "–"}</text>
+      </svg>
+      <div>
+        <div className="score-label">{label}</div>
+        <div className="score-hint">{hint}</div>
+      </div>
+    </div>
+  );
+}
+
+const VERDICT_LABEL: Record<Verdict, string> = {
+  consistent: "Consistent",
+  mixed: "Mixed",
+  contradictory: "Contradictory",
+  "insufficient-data": "Not enough data",
+};
+function VerdictPill({ v }: { v: Verdict }) {
+  return <span className={`verdict v-${v}`}>{VERDICT_LABEL[v] ?? v}</span>;
+}
+function Bar({ pct, tone }: { pct: number; tone?: string }) {
+  return (
+    <div className="bar">
+      <div className={`bar-fill ${tone ?? ""}`} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+    </div>
+  );
+}
+function Ext({ href, children }: { href: string | null | undefined; children: React.ReactNode }) {
+  return href ? (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  ) : (
+    <>{children}</>
+  );
+}
+function Skel({ h = 16, w = "100%", n = 1 }: { h?: number; w?: string; n?: number }) {
+  return (
+    <>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="skel" style={{ height: h, width: i === n - 1 && n > 1 ? "65%" : w, marginBottom: 8 }} />
+      ))}
+    </>
+  );
+}
+function Section({ id, title, aside, children }: { id: string; title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="psec" id={id}>
+      <div className="psec-head">
+        <h2>{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// ---------- header ----------
+function Header({ m }: { m: Member }) {
+  const where =
+    m.chamber === "senate"
+      ? `U.S. Senator · ${STATE_NAMES[m.state] ?? m.state}`
+      : DELEGATE_STATES.has(m.state)
+        ? `Delegate · ${STATE_NAMES[m.state] ?? m.state}`
+        : `U.S. Representative · ${STATE_NAMES[m.state] ?? m.state} ${m.district === 0 ? "At-large" : `District ${m.district}`}`;
+  return (
+    <header className={`phead party-${m.party}`}>
+      <img className="phead-photo" src={m.photo} alt={m.name} width={112} height={137} />
+      <div className="phead-main">
+        <div className="phead-kicker">
+          <span className={`pill p-${m.party}`}>{partyName(m.party)}</span>
+          {m.districtKey && m.chamber === "house" && <span className="pill ghost">{m.districtKey}</span>}
+          {m.senateClass && <span className="pill ghost">Class {m.senateClass}</span>}
+        </div>
+        <h1>{m.name}</h1>
+        <div className="phead-where">{where}</div>
+        <div className="phead-links">
+          {m.url && (
+            <a href={m.url} target="_blank" rel="noreferrer">
+              Official site ↗
+            </a>
+          )}
+          {m.twitter && (
+            <a href={`https://x.com/${m.twitter}`} target="_blank" rel="noreferrer">
+              @{m.twitter} ↗
+            </a>
+          )}
+          {m.fecIds[0] && (
+            <a href={`https://www.fec.gov/data/candidate/${m.fecIds[0]}/`} target="_blank" rel="noreferrer">
+              FEC ↗
+            </a>
+          )}
+          <a href={`https://www.congress.gov/member/${m.id}`} target="_blank" rel="noreferrer">
+            Congress.gov ↗
+          </a>
+          <span className="muted">
+            Term {m.termStart?.slice(0, 4)}–{m.termEnd?.slice(0, 4)}
+          </span>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+// ---------- analysis ----------
+const STATUS_LINES = [
+  "Searching public statements…",
+  "Reading recent posts and press releases…",
+  "Scanning campaign ads…",
+  "Pulling FEC filings…",
+  "Tracing PAC and super PAC money…",
+  "Cross-referencing votes…",
+  "Matching sponsored bills to stated positions…",
+  "Weighing donor interests…",
+  "Scoring says-vs-does alignment…",
+  "Writing it up…",
+];
+function Generating({ started }: { started: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  const secs = Math.floor((now - started) / 1000);
+  const idx = Math.min(STATUS_LINES.length - 1, Math.floor(secs / 9));
+  // asymptotic progress toward ~95% over ~2 minutes
+  const pct = Math.min(95, 100 * (1 - Math.exp(-secs / 45)));
+  return (
+    <div className="gen card">
+      <div className="gen-top">
+        <div className="pulse" />
+        <div>
+          <div className="gen-title">Generating analysis</div>
+          <div className="gen-line" key={idx}>
+            {STATUS_LINES[idx]}
+          </div>
+        </div>
+        <div className="gen-time">{secs}s</div>
+      </div>
+      <Bar pct={pct} tone="accent" />
+      <div className="gen-foot">First-time analysis takes 30–120s. Money and votes below load independently.</div>
+      <div className="gen-skel">
+        <Skel h={14} n={3} />
+      </div>
+    </div>
+  );
+}
+
+function IssueCard({ it }: { it: IssueComparison }) {
+  return (
+    <article className={`issue card vb-${it.verdict}`}>
+      <div className="issue-head">
+        <h3>{it.issue}</h3>
+        <VerdictPill v={it.verdict} />
+        <div className="issue-score">
+          <Bar pct={it.alignmentScore} tone={it.alignmentScore >= 70 ? "good" : it.alignmentScore >= 40 ? "mid" : "bad"} />
+          <span>{Math.round(it.alignmentScore)}</span>
+        </div>
+      </div>
+      <div className="issue-cols">
+        <div className="issue-col">
+          <div className="col-k">What they say</div>
+          <p>{it.publicStance}</p>
+          {it.publicEvidence?.length > 0 && (
+            <ul className="evid">
+              {it.publicEvidence.map((e, i) => (
+                <li key={i}>
+                  <blockquote>“{e.quote}”</blockquote>
+                  <div className="evid-src">
+                    <Ext href={e.url}>{e.source}</Ext>
+                    {e.date && <span> · {e.date}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="issue-col do">
+          <div className="col-k">What they do</div>
+          <p>{it.legislativeRecord}</p>
+          {it.recordEvidence?.length > 0 && (
+            <ul className="evid rec">
+              {it.recordEvidence.map((e, i) => (
+                <li key={i}>
+                  <span className="bill-tag">
+                    <Ext href={e.url}>{e.bill}</Ext>
+                  </span>{" "}
+                  {e.action}
+                  {e.date && <span className="muted"> · {e.date}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      {it.donorInfluence && (
+        <div className="donor-line">
+          <span className="col-k">Donor influence</span> {it.donorInfluence}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function AnalysisView({ a, p, onRegen }: { a: Analysis; p: Profile; onRegen: () => void }) {
+  return (
+    <>
+      <Section
+        id="overview"
+        title="Says vs. does"
+        aside={
+          <button className="btn ghost sm" onClick={onRegen} title="Re-run the analysis">
+            Refresh analysis
+          </button>
+        }
+      >
+        <div className="scores">
+          <Score label="Says vs. does" value={a.overallAlignment} hint="How consistent public statements are with votes & bills" />
+          <Score label="Donor alignment" value={a.donorAlignment} hint="How closely votes track major donors' interests" />
+        </div>
+        <p className="summary">{a.summary}</p>
+        {a.tags?.length > 0 && (
+          <div className="tags">
+            {a.tags.map((t) => (
+              <span key={t} className="tag">
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
+        {a.redFlags?.length > 0 && (
+          <div className="flags card">
+            <div className="col-k">Red flags</div>
+            <ul>
+              {a.redFlags.map((f, i) => (
+                <li key={i}>{f}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="muted tiny">
+          Generated {new Date(p.generatedAt).toLocaleDateString()} · {p.model}
+        </div>
+      </Section>
+      <Section id="issues" title="Issue by issue">
+        <div className="issues">
+          {a.issues?.map((it) => <IssueCard key={it.issue} it={it} />)}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+// ---------- money ----------
+function Money({ f, a }: { f: Finance | null; a: Analysis | null }) {
+  if (!f) return <div className="card muted">No FEC filings found for the current cycle.</div>;
+  const t = f.totals;
+  const parts = [
+    { k: "Small donors (<$200)", v: t.individualUnitemized, c: "c1" },
+    { k: "Large individual", v: t.individualItemized, c: "c2" },
+    { k: "PACs", v: t.pacContributions, c: "c3" },
+    { k: "Party", v: t.partyContributions, c: "c4" },
+    { k: "Self-funding", v: t.candidateSelfFunding, c: "c5" },
+  ];
+  const sum = parts.reduce((s, p) => s + Math.max(0, p.v || 0), 0) || 1;
+  const maxBucket = Math.max(1, ...f.bySize.map((b) => b.pct));
+  const maxOut = Math.max(1, ...f.outsideSpending.map((o) => o.total));
+  return (
+    <div className="money">
+      <div className="kpis">
+        <div className="kpi">
+          <div className="kpi-v">{fmtMoney(t.receipts)}</div>
+          <div className="kpi-k">Raised ({f.cycle} cycle)</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-v">{fmtMoney(t.disbursements)}</div>
+          <div className="kpi-k">Spent</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-v">{fmtMoney(t.cashOnHand)}</div>
+          <div className="kpi-k">Cash on hand</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-v">{Math.round((t.individualUnitemized / sum) * 100)}%</div>
+          <div className="kpi-k">From small donors</div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="col-k">Where the money comes from</div>
+        <div className="stack" role="img" aria-label="Funding sources">
+          {parts.map((p) =>
+            p.v > 0 ? <div key={p.k} className={`stack-seg ${p.c}`} style={{ flexGrow: p.v }} title={`${p.k}: ${fmtMoney(p.v)}`} /> : null,
+          )}
+        </div>
+        <div className="stack-legend">
+          {parts.map((p) => (
+            <span key={p.k}>
+              <i className={`sw ${p.c}`} />
+              {p.k} <b>{fmtMoney(p.v)}</b> <span className="muted">{Math.round((p.v / sum) * 100)}%</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="money-grid">
+        {f.bySize.length > 0 && (
+          <div className="card">
+            <div className="col-k">Itemized donations by size</div>
+            {f.bySize.map((b) => (
+              <div className="hrow" key={b.bucket}>
+                <span className="hrow-k">{b.bucket}</span>
+                <div className="hbar">
+                  <div style={{ width: `${(b.pct / maxBucket) * 100}%` }} />
+                </div>
+                <span className="hrow-v">
+                  {Math.round(b.pct)}% <span className="muted">{fmtMoney(b.total)}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {f.topContributors.length > 0 && (
+          <div className="card">
+            <div className="col-k">Top contributors</div>
+            <table className="tbl compact">
+              <tbody>
+                {f.topContributors.slice(0, 10).map((c, i) => (
+                  <tr key={i}>
+                    <td>{c.name}</td>
+                    <td>
+                      <span className={`type t-${c.type}`}>{c.type}</span>
+                    </td>
+                    <td className="num">{fmtMoney(c.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {f.outsideSpending.length > 0 && (
+        <div className="card">
+          <div className="col-k">Outside spending (independent expenditures)</div>
+          <table className="tbl">
+            <tbody>
+              {f.outsideSpending.map((o) => (
+                <tr key={o.committeeId + o.supportOppose}>
+                  <td>
+                    <a href={`https://www.fec.gov/data/committee/${o.committeeId}/`} target="_blank" rel="noreferrer">
+                      {o.committeeName}
+                    </a>{" "}
+                    {o.isSuperPac && <span className="badge">Super PAC</span>}
+                  </td>
+                  <td>
+                    <span className={`so so-${o.supportOppose}`}>{o.supportOppose === "support" ? "Supports" : "Opposes"}</span>
+                  </td>
+                  <td className="w-bar">
+                    <div className="hbar thin">
+                      <div className={o.supportOppose === "support" ? "sup" : "opp"} style={{ width: `${(o.total / maxOut) * 100}%` }} />
+                    </div>
+                  </td>
+                  <td className="num">{fmtMoney(o.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {a && a.topDonorInterests?.length > 0 && (
+        <div className="card">
+          <div className="col-k">What top donors want — and how they vote</div>
+          <div className="interests">
+            {a.topDonorInterests.map((d, i) => (
+              <div className="interest" key={i}>
+                <div className="interest-top">
+                  <b>{d.donor}</b>
+                  <span className="tag">{d.industry}</span>
+                  {d.amount != null && <span className="muted">{fmtMoney(d.amount)}</span>}
+                </div>
+                <div>{d.position}</div>
+                <div className="muted">{d.alignedVotes}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="muted tiny">
+        Source: FEC, candidate {f.candidateId}.{" "}
+        <a href={`https://www.fec.gov/data/candidate/${f.candidateId}/`} target="_blank" rel="noreferrer">
+          View filings ↗
+        </a>
+      </div>
+    </div>
+  );
+}
+
+// ---------- votes ----------
+type VF = "all" | "Yea" | "Nay" | "Not Voting" | "against";
+function Votes({ v }: { v: VotesFile }) {
+  const [filter, setFilter] = useState<VF>("all");
+  const [q, setQ] = useState("");
+  const [limit, setLimit] = useState(50);
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return v.votes.filter((x) => {
+      if (filter === "against" ? x.withParty !== false : filter !== "all" && x.position !== filter) return false;
+      if (needle && !`${x.bill ?? ""} ${x.question ?? ""} ${x.description ?? ""}`.toLowerCase().includes(needle)) return false;
+      return true;
+    });
+  }, [v, filter, q]);
+  const s = v.stats;
+  return (
+    <>
+      <div className="kpis">
+        <div className="kpi">
+          <div className="kpi-v">{s.total}</div>
+          <div className="kpi-k">Roll calls (119th)</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-v">
+            {s.yea}/{s.nay}
+          </div>
+          <div className="kpi-k">Yea / Nay</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-v">{s.missed}</div>
+          <div className="kpi-k">Missed ({s.total ? ((s.missed / s.total) * 100).toFixed(1) : 0}%)</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-v">{s.partyLineRate == null ? "—" : `${Math.round(s.partyLineRate * (s.partyLineRate <= 1 ? 100 : 1))}%`}</div>
+          <div className="kpi-k">With party</div>
+        </div>
+      </div>
+      <div className="vbar">
+        <div className="seg sm">
+          {(["all", "Yea", "Nay", "Not Voting", "against"] as VF[]).map((k) => (
+            <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
+              {k === "all" ? "All" : k === "against" ? "Broke w/ party" : k}
+            </button>
+          ))}
+        </div>
+        <input className="input" placeholder="Filter by bill or subject…" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <div className="tbl-wrap">
+        <table className="tbl votes">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Bill</th>
+              <th>Question</th>
+              <th>Vote</th>
+              <th>Party</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, limit).map((x) => (
+              <tr key={x.rollnumber}>
+                <td className="nowrap muted">{x.date}</td>
+                <td className="nowrap">{x.bill ?? "—"}</td>
+                <td>
+                  <div>{x.description || x.question || "—"}</div>
+                  {x.description && x.question && (
+                    <div className="muted tiny">
+                      {x.question}
+                      {x.result ? ` · ${x.result}` : ""}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <span className={`pos pos-${x.position.replace(" ", "")}`}>{x.position}</span>
+                </td>
+                <td>
+                  {x.withParty == null ? (
+                    <span className="muted">—</span>
+                  ) : x.withParty ? (
+                    <span className="wp yes">With</span>
+                  ) : (
+                    <span className="wp no">Against</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && <div className="muted pad">No votes match.</div>}
+      </div>
+      {rows.length > limit && (
+        <button className="btn ghost more" onClick={() => setLimit((l) => l + 100)}>
+          Show more ({rows.length - limit} remaining)
+        </button>
+      )}
+    </>
+  );
+}
+
+// ---------- page ----------
+export default function ProfilePage() {
+  const { id = "" } = useParams();
+  const { data: dir } = useDirectory();
+  const [profileSt, reloadProfile] = usePromise(() => getProfile(id), [id]);
+  const [financeSt, reloadFinance] = usePromise(() => getFinance(id), [id]);
+  const [votesSt] = usePromise(() => getVotes(id), [id]);
+  const [gen, setGen] = useState<{ state: "idle" } | { state: "running"; started: number } | { state: "error"; error: string }>({
+    state: "idle",
+  });
+  const [generated, setGenerated] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    setGen({ state: "idle" });
+    setGenerated(null);
+    window.scrollTo({ top: 0 });
+  }, [id]);
+
+  const run = (force = false) => {
+    const started = Date.now();
+    setGen({ state: "running", started });
+    generateProfile(id, force).then((r) => {
+      if (r.status === "complete") {
+        setGenerated(r.profile);
+        setGen({ state: "idle" });
+        if (force) reloadProfile();
+      } else setGen({ state: "error", error: r.error });
+    });
+  };
+
+  // Auto-generate when the static profile is missing.
+  const missing = profileSt.status === "ok" && profileSt.data === null;
+  useEffect(() => {
+    if (missing && !generated && gen.state === "idle") run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing, id]);
+
+  const profile = generated ?? (profileSt.status === "ok" ? profileSt.data : null);
+  const member: Member | null = dir?.byId.get(id) ?? profile?.member ?? null;
+  const finance = financeSt.status === "ok" && financeSt.data ? financeSt.data : profile?.finance ?? null;
+  const financeDone = financeSt.status !== "loading" || !!profile?.finance;
+
+  if (dir && !member && profileSt.status !== "loading") {
+    return (
+      <div className="page center">
+        <h2>Member not found</h2>
+        <p className="muted">No member with id “{id}”.</p>
+        <Link to="/" className="btn">
+          Back to map
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page profile" key={id}>
+      {member ? (
+        <Header m={member} />
+      ) : (
+        <div className="phead">
+          <div className="skel phead-photo" />
+          <div className="phead-main">
+            <Skel h={30} w="50%" />
+            <Skel h={16} w="35%" />
+          </div>
+        </div>
+      )}
+      <nav className="pnav">
+        <a href="#overview">Overview</a>
+        <a href="#issues">Issues</a>
+        <a href="#money">Money</a>
+        <a href="#votes">Votes</a>
+        <a href="#bills">Bills &amp; sources</a>
+      </nav>
+
+      {profile ? (
+        <AnalysisView a={profile.analysis} p={profile} onRegen={() => run(true)} />
+      ) : (
+        <Section id="overview" title="Says vs. does">
+          {gen.state === "running" ? (
+            <Generating started={gen.started} />
+          ) : gen.state === "error" || profileSt.status === "error" ? (
+            <div className="card err">
+              <div className="gen-title">Analysis unavailable</div>
+              <p className="muted">
+                {gen.state === "error" ? gen.error : profileSt.status === "error" ? profileSt.error : ""}
+              </p>
+              <button className="btn" onClick={() => (profileSt.status === "error" ? reloadProfile() : run())}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div className="card">
+              <div className="scores">
+                <Skel h={80} w="45%" />
+                <Skel h={80} w="45%" />
+              </div>
+              <Skel h={14} n={3} />
+            </div>
+          )}
+        </Section>
+      )}
+
+      <Section id="money" title="Who funds them">
+        {!financeDone ? (
+          <div className="card">
+            <Skel h={44} n={1} />
+            <Skel h={22} n={4} />
+          </div>
+        ) : financeSt.status === "error" && !finance ? (
+          <div className="card err">
+            <p className="muted">Couldn't load FEC data: {financeSt.error}</p>
+            <button className="btn sm" onClick={reloadFinance}>
+              Retry
+            </button>
+          </div>
+        ) : (
+          <Money f={finance} a={profile?.analysis ?? null} />
+        )}
+      </Section>
+
+      <Section id="votes" title="How they vote">
+        {votesSt.status === "loading" ? (
+          <div className="card">
+            <Skel h={44} />
+            <Skel h={20} n={8} />
+          </div>
+        ) : votesSt.status === "ok" && votesSt.data ? (
+          <Votes v={votesSt.data} />
+        ) : (
+          <div className="card muted">No roll-call record available{votesSt.status === "error" ? ` (${votesSt.error})` : ""}.</div>
+        )}
+      </Section>
+
+      <Section id="bills" title="Sponsored bills & sources">
+        {profile ? (
+          <div className="money-grid">
+            <div className="card">
+              <div className="col-k">Sponsored bills</div>
+              {profile.analysis.sponsoredBills?.length ? (
+                <ul className="bills">
+                  {profile.analysis.sponsoredBills.map((b, i) => (
+                    <li key={i}>
+                      <span className="bill-tag">
+                        <Ext href={b.url}>{b.bill}</Ext>
+                      </span>
+                      <span>{b.title}</span>
+                      {b.status && <span className="muted tiny">{b.status}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="muted">None found.</div>
+              )}
+            </div>
+            <div className="card">
+              <div className="col-k">Sources</div>
+              <ol className="sources">
+                {profile.sources?.map((s, i) => (
+                  <li key={i}>
+                    <a href={s.url} target="_blank" rel="noreferrer">
+                      {s.title || s.url}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        ) : (
+          <div className="card">
+            <Skel h={14} n={5} />
+          </div>
+        )}
+      </Section>
+    </div>
+  );
+}
