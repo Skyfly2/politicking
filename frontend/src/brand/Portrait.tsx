@@ -5,6 +5,9 @@ const failed = new Set<string>();
 export function markPhotoFailed(src: string) {
   failed.add(src);
 }
+export function photoFailed(src: string) {
+  return failed.has(src);
+}
 
 const SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
 function initials(name: string, first?: string, last?: string): string {
